@@ -1,5 +1,25 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+;@Ahk2Exe-SetName Yen's Macros
+;@Ahk2Exe-SetDescription Yen's Macros
+;@Ahk2Exe-SetVersion 1.1.0
+;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
+VERSION := "1.1.0"
+
+; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
+UPDATE_LOG := [
+    ["1.1.0", "29 Nov 2026", [
+        "Pickup trigger is now a key you choose (wheel down by default)"
+      , "Wheel trigger spams while you scroll; any other trigger spams while you hold it"
+      , "CHANGE now accepts mouse buttons: right, middle, side buttons and the wheel"
+      , "Keys that can't work are refused (for example the wheel as your Edit key)"
+      , "New UPDATE LOG window, and a What's new popup after an update"
+      , "Version number in the settings window and on the .exe"]]
+  , ["1.0.0", "29 Nov 2026", [
+        "Drag edit and pickup merged into one script"
+      , "Black and white settings window: themes, theme maker, rebindable keys"
+      , "Yen icon, and the .exe is built by GitHub Actions"]]
+]
 A_MaxHotkeysPerInterval := 500      ; stops AutoHotkey's "too many hotkeys" popup from key auto-repeat
 ProcessSetPriority "High"
 
@@ -26,7 +46,7 @@ defaults := Map("gameExe", "FortniteClient-Win64-Shipping.exe"
               , "editKey", "e", "selectKey", "h"
               , "toggleKey", "F8", "settingsKey", "F9", "quitKey", "F10"
               , "speed", "balanced", "customDelay", 0, "customGap", 0, "enabled", 1
-              , "pickEnabled", 1, "pickKey", "f", "pickCps", 60
+              , "pickEnabled", 1, "pickKey", "f", "pickCps", 60, "pickTrigger", "WheelDown"
               , "theme", "black", "themeBg", "101010", "themeText", "F5F5F5", "themeAccent", "BDBDBD")
 
 iniFile := A_ScriptDir "\dragedit.ini"
@@ -52,6 +72,7 @@ curTheme := StrLower(cfg["theme"])
 ; Pickup macro settings
 pickEnabled := (cfg["pickEnabled"] = 1)
 pickKey     := cfg["pickKey"]
+pickTrigger := cfg["pickTrigger"]
 pickCps     := 60
 try pickCps := Integer(cfg["pickCps"])
 pickCps     := Max(1, Min(300, pickCps))          ; presses per second
@@ -83,8 +104,16 @@ Hotkey "*$" editKey, EditDown
 Hotkey "*$" editKey " up", EditUp
 HotIf
 PickActive(*) => enabled && pickEnabled && WinActive("ahk_exe " gameExe)
+IsWheel(k) => RegExMatch(k, "i)^Wheel(Up|Down|Left|Right)$")
 HotIf PickActive
-Hotkey "*WheelDown", OnScrollDown, "T2"
+try {
+    if IsWheel(pickTrigger)
+        Hotkey "*" pickTrigger, OnScrollDown, "T2"    ; wheel: spams while you keep scrolling
+    else
+        Hotkey "*$" pickTrigger, OnPickHold, "T2"     ; any other key: spams while you hold it
+} catch {
+    MsgBox "The pickup trigger '" pickTrigger "' isn't a key AutoHotkey knows. Pick another one in the settings (F9).", "Yen's Macros", 0x30
+}
 HotIf
 Hotkey quitKey, (*) => ExitApp()
 if (toggleKey != "")
@@ -158,6 +187,25 @@ OnScrollDown(*) {
     }
 }
 
+; Pickup with a held trigger key: spams for as long as the trigger is held down
+OnPickHold(*) {
+    global pickRunning
+    if pickRunning
+        return
+    pickRunning := true
+    try {
+        while GetKeyState(pickTrigger, "P") && PickActive() {
+            Send "{" pickKey " down}"
+            Sleep pickPressMs
+            Send "{" pickKey " up}"
+            Sleep pickGapMs
+        }
+    } finally {
+        pickRunning := false
+        Send "{" pickKey " up}"
+    }
+}
+
 ToggleMacro(*) {
     global enabled
     enabled := !enabled
@@ -220,7 +268,7 @@ speedPills := Map()
 themePills := Map()
 enabledPill := ""
 pickPill := ""
-WIN_H := 876
+WIN_H := 910
 
 ToggleSettings(*) {
     global sg
@@ -250,10 +298,13 @@ BuildSettings() {
     TitleBarTheme(sg.Hwnd)
 
     ; Title
-    t := sg.Add("Text", "x24 y16 w392 h30 c" T["text"], "YEN'S MACROS")
+    t := sg.Add("Text", "x24 y16 w300 h30 c" T["text"], "YEN'S MACROS")
     t.SetFont("s18 bold", "Segoe UI")
-    t := sg.Add("Text", "x24 y48 w392 h18 c" T["muted"], "Drag edit + pickup  |  settings are saved when you press Save")
+    t := sg.Add("Text", "x24 y48 w392 h18 c" T["muted"], "v" VERSION "  |  drag edit + pickup  |  saved when you press Save")
     t.SetFont("s9", "Segoe UI")
+    lg := sg.Add("Text", "x316 y18 w100 h26 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "UPDATE LOG")
+    lg.SetFont("s8 bold", "Segoe UI")
+    lg.OnEvent("Click", ShowUpdateLog)
     sg.Add("Text", "x24 y72 w392 h1 Background" T["line"], "")
 
     ; Theme
@@ -291,7 +342,7 @@ BuildSettings() {
     ctl["gap"]   := sg.Add("Edit", "x226 y352 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
 
     ; Pickup
-    SectionLabel("PICKUP MACRO  (scroll wheel down)", 392)
+    SectionLabel("PICKUP MACRO  (trigger is set under KEYS)", 392)
     t := sg.Add("Text", "x24 y414 w250 h28 +0x200 c" T["text"], "Pickup enabled")
     t.SetFont("s11", "Segoe UI")
     pickPill := MakePill(340, 413, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
@@ -302,7 +353,7 @@ BuildSettings() {
     ; Keys
     SectionLabel("KEYS", 494)
     rows := [["edit", "Edit key"], ["select", "Select key"], ["toggle", "Macro on/off key"]
-           , ["settings", "Settings key"], ["quit", "Quit key"], ["pick", "Pick-up key"]]
+           , ["settings", "Settings key"], ["quit", "Quit key"], ["pick", "Pick-up key"], ["trigger", "Pickup trigger"]]
     y := 518
     for r in rows {
         t := sg.Add("Text", "x24 y" y " w150 h30 +0x200 c" T["text"], r[2])
@@ -316,18 +367,18 @@ BuildSettings() {
     }
 
     ; Game
-    SectionLabel("GAME PROGRAM", 734)
-    ctl["gameExe"] := sg.Add("Edit", "x24 y756 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
+    SectionLabel("GAME PROGRAM", 768)
+    ctl["gameExe"] := sg.Add("Edit", "x24 y790 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
 
     ; Buttons
-    save := sg.Add("Text", "x24 y800 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
+    save := sg.Add("Text", "x24 y834 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
     save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x282 y800 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    close := sg.Add("Text", "x282 y834 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
     close.SetFont("s11 bold", "Segoe UI")
     close.OnEvent("Click", (*) => CloseAll())
 
-    ctl["status"] := sg.Add("Text", "x24 y846 w392 h0 cE5484D", "")
+    ctl["status"] := sg.Add("Text", "x24 y880 w392 h0 cE5484D", "")
 }
 
 CloseAll() {
@@ -364,7 +415,7 @@ LoadUI() {
     global ui
     ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed
             , "keys", Map("edit", editKey, "select", selectKey, "toggle", toggleKey
-                        , "settings", settingsKey, "quit", quitKey, "pick", pickKey))
+                        , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger))
 }
 
 RefreshUI() {
@@ -407,27 +458,63 @@ RefreshSpeedOnly() {
     ctl["speedInfo"].Value := "Edit to Select " s["delay"] " ms   |   Select to Edit " s["gap"] " ms"
 }
 
-; Click CHANGE, then press the key you want (Esc cancels)
+; Click CHANGE, then press the key or mouse button you want (Esc cancels).
+; Left click is never captured, so you can still click around the window.
+CAPTURE_MOUSE := ["RButton", "MButton", "XButton1", "XButton2", "WheelUp", "WheelDown"]
+capMouse := ""
+
 CaptureKey(which, *) {
+    global capMouse
     shown := ctl["key_" which]
-    shown.Value := "press a key..."
+    shown.Value := "press a key / button"
+    capMouse := ""
     key := ""
+    ih := InputHook("T10")
+    ih.KeyOpt("{All}", "E")
+    HotIf
+    for m in CAPTURE_MOUSE
+        try Hotkey "*" m, CaptureMouse.Bind(m, ih), "On"
     try {
-        ih := InputHook("T10")
-        ih.KeyOpt("{All}", "E")
         ih.Start()
         ih.Wait()
-        key := ih.EndKey
+        key := (capMouse != "") ? capMouse : ih.EndKey
     }
-    if (key != "" && key != "Escape")
+    HotIf
+    for m in CAPTURE_MOUSE
+        try Hotkey "*" m, "Off"
+    if (key != "" && key != "Escape") {
+        why := KeyProblem(which, key)
+        if (why != "") {
+            shown.Value := ui["keys"][which]
+            return ShowStatus(why)
+        }
         ui["keys"][which] := (StrLen(key) = 1) ? StrLower(key) : key
+        ShowStatus("")
+    }
     shown.Value := ui["keys"][which]
+}
+
+CaptureMouse(name, ih, *) {
+    global capMouse
+    capMouse := name
+    ih.Stop()
+}
+
+; Returns why a key can't be used for this job, or "" if it's fine
+KeyProblem(which, key) {
+    if IsWheel(key) && (which = "edit" || which = "select" || which = "pick")
+        return "The wheel can't be held, so it can't be the " (which = "pick" ? "pick-up" : which) " key"
+    if (key = "LButton")
+        return "Left click can't be used"
+    return ""
 }
 
 SaveSettings(*) {
     exe := Trim(ctl["gameExe"].Value)
     seen := Map()
     for k, v in ui["keys"] {
+        if (KeyProblem(k, v) != "")
+            return ShowStatus(KeyProblem(k, v))
         if (v = "")
             return ShowStatus("Every key needs a value")
         if seen.Has(StrLower(v))
@@ -454,6 +541,7 @@ SaveSettings(*) {
         IniWrite ui["pick"] ? 1 : 0, iniFile, "settings", "pickEnabled"
         IniWrite ui["keys"]["pick"], iniFile, "settings", "pickKey"
         IniWrite cps, iniFile, "settings", "pickCps"
+        IniWrite ui["keys"]["trigger"], iniFile, "settings", "pickTrigger"
     } catch {
         return ShowStatus("Could not write dragedit.ini")
     }
@@ -461,7 +549,7 @@ SaveSettings(*) {
 }
 
 ShowStatus(msg) {
-    ctl["status"].Move(, , , 18)
+    ctl["status"].Move(, , , msg = "" ? 0 : 18)
     ctl["status"].Value := msg
 }
 
@@ -606,4 +694,49 @@ TitleBarTheme(hwnd) {
         DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 34, "UInt*", borCol, "Int", 4)
         DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 36, "UInt*", txtCol, "Int", 4)
     }
+}
+
+; ---------------------------------------------------------------------
+;  Update log window
+; ---------------------------------------------------------------------
+logWin := ""
+
+ShowUpdateLog(*) {
+    global logWin
+    if IsObject(logWin)
+        logWin.Destroy()
+    logWin := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros - Update log")
+    logWin.BackColor := T["bg"]
+    logWin.MarginX := 0
+    logWin.MarginY := 0
+    logWin.OnEvent("Close", (*) => logWin.Hide())
+    logWin.OnEvent("Escape", (*) => logWin.Hide())
+    TitleBarTheme(logWin.Hwnd)
+    t := logWin.Add("Text", "x24 y16 w372 h30 c" T["text"], "UPDATE LOG")
+    t.SetFont("s16 bold", "Segoe UI")
+    t := logWin.Add("Text", "x24 y48 w372 h18 c" T["muted"], "You're on v" VERSION)
+    t.SetFont("s9", "Segoe UI")
+    logWin.Add("Text", "x24 y72 w372 h1 Background" T["line"], "")
+    txt := ""
+    for v in UPDATE_LOG {
+        txt .= "v" v[1] "   (" v[2] ")`r`n"
+        for line in v[3]
+            txt .= "   -  " line "`r`n"
+        txt .= "`r`n"
+    }
+    e := logWin.Add("Edit", "x24 y86 w372 h300 ReadOnly Multi VScroll -E0x200 Background" T["field"] " c" T["text"], RTrim(txt, "`r`n"))
+    e.SetFont("s10", "Segoe UI")
+    ok := logWin.Add("Text", "x24 y402 w372 h36 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "GOT IT")
+    ok.SetFont("s11 bold", "Segoe UI")
+    ok.OnEvent("Click", (*) => logWin.Hide())
+    logWin.Show("w420 h456")
+    DllCall("SetFocus", "Ptr", ok.Hwnd)
+}
+
+; After an update, show what's new once (not on the very first install)
+lastSeen := IniRead(iniFile, "settings", "lastSeenVersion", "")
+if (lastSeen != VERSION) {
+    if FileExist(iniFile)
+        SetTimer ShowUpdateLog, -1500
+    try IniWrite VERSION, iniFile, "settings", "lastSeenVersion"
 }

@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/banner_hero.png" width="100%" alt="Yen's Macros: drag edit and pickup, one script"></p>
 
 <p align="center">
-  <a href="https://github.com/yensobased1/yens-macros/releases/latest"><b>⬇️ Download the latest release</b></a> &nbsp;·&nbsp; <a href="GUIDE.md"><b>📖 User guide</b></a> &nbsp;·&nbsp; <a href="LICENSE"><b>📄 MIT License</b></a>
+  <a href="https://github.com/yensobased1/yens-macros/releases/latest"><b>⬇️ Download the latest release</b></a> &nbsp;·&nbsp; <a href="GUIDE.md"><b>📖 User guide</b></a> &nbsp;·&nbsp; <a href="CHANGELOG.md"><b>📜 Update log</b></a> &nbsp;·&nbsp; <a href="LICENSE"><b>📄 MIT License</b></a>
 </p>
 
 <p align="center">
@@ -31,10 +31,12 @@
 ## ✨ Features
 - ✏️ **Drag edit:** hold **E** and the macro holds **H** (Select) too, so you drag across tiles. On release it lets go of Select first (confirms), then Edit
 - ⚡ **Three speeds:** Fast, Balanced, Safe, or your own millisecond (ms) timing
-- 🖱️ **Pickup:** scroll the wheel **down** and it presses **F** up to 300 times per second (60 by default), stopping the moment you stop scrolling
+- 🖱️ **Pickup:** scroll the wheel **down** (or hold any trigger you pick) and it presses **F** up to 300 times per second (60 by default)
 - 🎨 **Themes:** Black, White, Graphite or Custom, switched live, title bar included
 - 🧪 **Theme maker:** pick a background, text and accent colour in hex, everything else is blended from them
-- ⌨️ **Rebind anything:** Edit, Select, Pick-up, on/off, Settings and Quit keys, saved to `dragedit.ini`
+- ⌨️ **Rebind anything:** Edit, Select, Pick-up, Pickup trigger, on/off, Settings and Quit, saved to `dragedit.ini`
+- 🖱️ **Mouse buttons too:** bind right, middle, side buttons (Mouse 4 / 5) or the wheel. Wheel triggers spam while you scroll, held triggers spam while you hold
+- 📜 **Update log** built in (**F9 → UPDATE LOG**), with a What's new popup after each update
 - 🛡️ **Never stuck:** only active while Fortnite is focused, a watchdog releases every key if you alt-tab, and everything is released on exit
 - 円 **Its own icon** in the tray and on the `.exe`
 
@@ -47,7 +49,7 @@
 | Key | Action |
 |---|---|
 | **E** (hold) | Drag edit |
-| **Wheel down** | Pickup spam |
+| **Wheel down** | Pickup spam (trigger is customizable) |
 | **F8** | Macros on / off |
 | **F9** | Settings |
 | **F10** | Quit |
@@ -92,6 +94,21 @@ Compiled AutoHotkey programs are often flagged by heuristics, because they run a
 | `yens_macros.ico` | The 円 icon |
 | `start_yens_macros.bat` | Runs the `.ahk`, installing AutoHotkey v2 if needed |
 | `assets/` | README banners (`make_banners.py` redraws them) |
+
+## ⌨️ Custom hotkeys
+Open **F9**, click **CHANGE** next to a key and press the key or mouse button you want (**Esc** cancels).
+
+| Bind | Default | Can be a mouse button? |
+|---|---|---|
+| Edit key | `E` | ✅ (not the wheel) |
+| Select key | `H` | ✅ (not the wheel) |
+| Pick-up key | `F` | ✅ (not the wheel) |
+| Pickup trigger | `WheelDown` | ✅ wheel = spam while scrolling, anything else = spam while held |
+| Macro on/off | `F8` | ✅ |
+| Settings | `F9` | ✅ |
+| Quit | `F10` | ✅ |
+
+Left click is never used, so the window stays clickable. Every bind must be different.
 
 ## ⚠️ Disclaimer
 Unofficial and not affiliated with Epic Games. **Epic treats macros and input automation as cheating** in many cases and can ban accounts for them, especially in competitive modes. Use it at your own risk.

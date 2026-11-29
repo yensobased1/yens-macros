@@ -74,6 +74,15 @@ jobs:
           Write-Host "$env:EXE is $size bytes"
           if ($size -le 512000) { throw "$env:EXE is only $size bytes, expected more than 500 KB" }
 
+      - name: Version in the .exe matches the script
+        shell: pwsh
+        run: |
+          $want = (Select-String -Path $env:SCRIPT -Pattern '^VERSION := "([\d.]+)"').Matches[0].Groups[1].Value
+          $got = (Get-Item $env:EXE).VersionInfo.FileVersion
+          Write-Host "Script says $want, .exe says $got"
+          if (-not $got.StartsWith($want)) { throw "$env:EXE says $got but the script says $want" }
+          "VERSION=$want" >> $env:GITHUB_ENV
+
       - name: Write SHA256SUMS.txt
         shell: pwsh
         run: |
@@ -109,4 +118,7 @@ jobs:
       - name: Attach to the release (published release only)
         if: github.event_name == 'release'
         shell: bash
-        run: gh release upload "${{ github.event.release.tag_name }}" "$EXE" SHA256SUMS.txt --clobber
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ "v$VERSION" != "$TAG" ] && [ "$VERSION" != "$TAG" ]; then echo "Tag $TAG doesn't match script version $VERSION"; exit 1; fi
+          gh release upload "$TAG" "$EXE" SHA256SUMS.txt --clobber

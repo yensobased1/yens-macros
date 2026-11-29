@@ -23,10 +23,12 @@ Windows asks for administrator permission each start. Click **Yes**: Fortnite ig
 | **Speed** | Fast (4 / 3 ms), Balanced (10 / 6 ms), Safe (20 / 12 ms) |
 | **Custom timing** | Your own Edit → Select delay and Select → Edit gap in ms (0 = use the speed) |
 | **Pickup macro** | On / off and presses per second (1 to 300) |
-| **Keys** | Click **CHANGE**, press the new key. **Esc** cancels |
+| **Keys** | Click **CHANGE**, press the new key or mouse button. **Esc** cancels |
 | **Game program** | The `.exe` name it watches (`FortniteClient-Win64-Shipping.exe`) |
 
 Click **SAVE AND APPLY**: it writes `dragedit.ini` and restarts itself.
+
+**UPDATE LOG** (top right) lists what changed in each version. It also pops up once after you update.
 
 ## 4. Tuning drag edit
 - Edits don't confirm? Try **Safe**, or raise the gap.
@@ -36,6 +38,7 @@ Click **SAVE AND APPLY**: it writes `dragedit.ini` and restarts itself.
 ## 5. Tuning pickup
 - Start at **60** presses per second. Raise slowly if items are missed.
 - Wheel down is eaten by the macro while Fortnite is focused, so it won't switch weapons.
+- Rather hold a button? Set **Pickup trigger** to a side button (Mouse 4 / 5) or a key: it spams while you hold it.
 
 ## 6. Theme maker
 1. **F9 → MAKER**
