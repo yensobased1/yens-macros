@@ -22,7 +22,8 @@ Windows asks for administrator permission each start. Click **Yes**: Fortnite ig
 | **Macro** | Master on / off (same as **F8**) |
 | **Off in lobby / menus** | Pauses the macros whenever the mouse cursor is showing. Hover the tray icon to check it says *Paused* in the lobby and *Active* in a match |
 | **Open on start** | **Tray**: starts quietly. **Window**: opens this window every time it starts |
-| **Speed** | Fast (4 / 3 ms), Balanced (10 / 6 ms), Safe (20 / 12 ms) |
+| **Drag edit speed** | Fast (4 / 3 ms) or Slow (20 / 12 ms) |
+| **Sprint macro** | On / off, and **TAP** (presses sprint once, for Fortnite's Toggle Sprint) or **HOLD** (holds sprint while you hold Forward) |
 | **Custom timing** | Your own Edit → Select delay and Select → Edit gap in ms (0 = use the speed) |
 | **Pickup macro** | On / off and presses per second (1 to 300) |
 | **Keys** | Click **CHANGE**, press the new key or mouse button. **Esc** cancels |
@@ -33,11 +34,17 @@ Click **SAVE AND APPLY**: it writes `dragedit.ini` and restarts itself.
 **UPDATE LOG** (top right) lists what changed in each version. It also pops up once after you update.
 
 ## 4. Tuning drag edit
-- Edits don't confirm? Try **Safe**, or raise the gap.
+- Edits don't confirm? Try **Slow**, or raise the gap.
 - Feels slow? Try **Fast**, or lower the delay.
 - Your in-game binds must match: **Edit** and **Select building edit** in Fortnite's keyboard settings.
 
-## 5. Tuning pickup
+## 5. Sprint macro
+- It only fires after a real edit (when Select was held), not on a quick tap of E.
+- **TAP:** set Fortnite's *Toggle Sprint* to On. One press starts sprinting.
+- **HOLD:** keep Fortnite's *Toggle Sprint* Off. Sprint stays held while you hold **Forward** (W), and lets go when you release it or press Edit again.
+- Already holding Shift yourself? It leaves it alone.
+
+## 5b. Tuning pickup
 - Start at **60** presses per second. Raise slowly if items are missed.
 - Wheel down is eaten by the macro while Fortnite is focused, so it won't switch weapons.
 - Rather hold a button? Set **Pickup trigger** to a side button (Mouse 4 / 5) or a key: it spams while you hold it.

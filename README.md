@@ -13,7 +13,7 @@
 
 # 円 Yen's Macros
 
-**Two Fortnite macros in one small AutoHotkey v2 (AHK) script.** Drag edit holds your Select key for you so you can sweep across tiles, and pickup spams your interact key while you scroll down. Everything is set up in a black and white settings window.
+**Three Fortnite macros in one small AutoHotkey v2 (AHK) script.** Drag edit holds your Select key for you so you can sweep across tiles, pickup spams your interact key while you scroll down, and sprint kicks in the moment an edit is confirmed. Everything is set up in a black and white settings window.
 
 <p align="center"><img src="assets/banner_flow.png" width="100%" alt="How drag edit works: hold Edit, drag, Select up, Edit up"></p>
 
@@ -23,6 +23,10 @@
     <td width="50%"><img src="assets/feature_pickup.png" alt="Pickup"></td>
   </tr>
   <tr>
+    <td><img src="assets/feature_sprint.png" alt="Sprint macro"></td>
+    <td><img src="assets/feature_keys.png" alt="Custom keys"></td>
+  </tr>
+  <tr>
     <td><img src="assets/feature_themes.png" alt="Themes and theme maker"></td>
     <td><img src="assets/feature_safety.png" alt="Never stuck"></td>
   </tr>
@@ -30,7 +34,8 @@
 
 ## ✨ Features
 - ✏️ **Drag edit:** hold **E** and the macro holds **H** (Select) too, so you drag across tiles. On release it lets go of Select first (confirms), then Edit
-- ⚡ **Three speeds:** Fast, Balanced, Safe, or your own millisecond (ms) timing
+- ⚡ **Two speeds:** Fast or Slow, or your own millisecond (ms) timing
+- 🏃 **Sprint macro:** sprints right after you confirm an edit (**Left Shift** by default). **TAP** for Fortnite's Toggle Sprint, **HOLD** to keep sprinting while you hold forward
 - 🖱️ **Pickup:** scroll the wheel **down** (or hold any trigger you pick) and it presses **F** up to 300 times per second (60 by default)
 - 🎨 **Themes:** Black, White, Graphite or Custom, switched live, title bar included
 - 🧪 **Theme maker:** pick a background, text and accent colour in hex, everything else is blended from them
@@ -51,7 +56,7 @@
 
 | Key | Action |
 |---|---|
-| **E** (hold) | Drag edit |
+| **E** (hold) | Drag edit, then sprint when you let go |
 | **Wheel down** | Pickup spam (trigger is customizable) |
 | **F8** | Macros on / off |
 | **F9** | Settings |
@@ -107,6 +112,8 @@ Open **F9**, click **CHANGE** next to a key and press the key or mouse button yo
 | Select key | `H` | ✅ (not the wheel) |
 | Pick-up key | `F` | ✅ (not the wheel) |
 | Pickup trigger | `WheelDown` | ✅ wheel = spam while scrolling, anything else = spam while held |
+| Sprint key | `LShift` | ✅ (not the wheel) |
+| Forward key | `W` | ✅ (not the wheel), used by HOLD sprint |
 | Macro on/off | `F8` | ✅ |
 | Settings | `F9` | ✅ |
 | Quit | `F10` | ✅ |

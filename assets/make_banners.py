@@ -66,7 +66,7 @@ def hero():
     # faint giant 円 watermark
     p.append(f'<g opacity=".045">{en(1120, 250, 1.9)}</g>')
     p.append(f'<text x="380" y="168" font-family="{TITLE}" font-size="76" font-weight="800" fill="{INK}" letter-spacing="-1.5">Yen\'s <tspan fill="{MUTED}">Macros</tspan></text>')
-    p.append(f'<text x="383" y="214" font-family="{BODY}" font-size="26" font-weight="600" fill="{INK}">Drag edit and pickup, one script.</text>')
+    p.append(f'<text x="383" y="214" font-family="{BODY}" font-size="26" font-weight="600" fill="{INK}">Drag edit, pickup and sprint.</text>')
     p.append(f'<text x="383" y="250" font-family="{BODY}" font-size="18" fill="{MUTED}">AutoHotkey v2 macros for Fortnite, black and white.</text>')
     x = 383
     for t, on in [("v1.0", True), ("Free", False), ("Windows 10 / 11", False), ("Open source", False)]:
@@ -80,19 +80,19 @@ def hero():
     p.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" rx="18" fill="#0A0A0A" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="1.5"/>')
     p.append(f'<text x="{bx+22}" y="{by+40}" font-family="{TITLE}" font-size="20" font-weight="800" fill="{INK}">YEN\'S MACROS</text>')
     p.append(f'<rect x="{bx+22}" y="{by+56}" width="{bw-44}" height="1" fill="{LINE}"/>')
-    rows = [("Drag edit", True), ("Pickup", True)]
+    rows = [("Drag edit", True), ("Pickup", True), ("Sprint after edit", True)]
     for i, (t, on) in enumerate(rows):
-        yy = by + 74 + i * 42
+        yy = by + 66 + i * 34
         p.append(f'<text x="{bx+22}" y="{yy+21}" font-family="{BODY}" font-size="15" fill="{INK}">{t}</text>')
         p.append(f'<rect x="{bx+bw-82}" y="{yy+2}" width="60" height="26" rx="13" fill="{INK}"/>'
                  f'<text x="{bx+bw-52}" y="{yy+20}" text-anchor="middle" font-family="{BODY}" font-size="12" font-weight="700" fill="{BG}">ON</text>')
-    yy = by + 166
-    for i, t in enumerate(["FAST", "BALANCED", "SAFE"]):
-        w = (bw - 44 - 16) / 3; xx = bx + 22 + i * (w + 8)
-        on = t == "BALANCED"
+    yy = by + 172
+    for i, t in enumerate(["FAST", "SLOW"]):
+        w = (bw - 44 - 8) / 2; xx = bx + 22 + i * (w + 8)
+        on = t == "FAST"
         p.append(f'<rect x="{xx:.0f}" y="{yy}" width="{w:.0f}" height="30" rx="8" fill="{INK if on else "#1C1C1C"}"/>'
                  f'<text x="{xx+w/2:.0f}" y="{yy+20}" text-anchor="middle" font-family="{BODY}" font-size="11" font-weight="700" fill="{BG if on else MUTED}">{t}</text>')
-    yy = by + 214
+    yy = by + 216
     for i, (bgc, fg) in enumerate([("#000", "#FFF"), ("#FFF", "#000"), ("#1A1A1A", "#EEE"), ("#2B2B2B", "#BDBDBD")]):
         p.append(f'<rect x="{bx+22+i*36}" y="{yy}" width="28" height="28" rx="7" fill="{bgc}" stroke="#FFFFFF" stroke-opacity=".35"/>'
                  f'<rect x="{bx+28+i*36}" y="{yy+16}" width="16" height="4" rx="2" fill="{fg}"/>')
@@ -174,6 +174,29 @@ def safety():
          '<path d="M470 150 L496 176 L544 124" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>')
     return v
 
+def sprint():
+    v = ""
+    for i in range(3):
+        y = 100 + i * 46
+        v += f'<path d="M{410 + i*14} {y} H{470 + i*14}" stroke="#FFFFFF" stroke-opacity="{.25 + i*.25}" stroke-width="6" stroke-linecap="round"/>'
+    v += ('<rect x="490" y="100" width="110" height="56" rx="12" fill="#FFFFFF"/>'
+          f'<text x="545" y="136" text-anchor="middle" font-family="{BODY}" font-size="20" font-weight="800" fill="#000">L SHIFT</text>'
+          '<rect x="490" y="176" width="52" height="52" rx="12" fill="none" stroke="#FFFFFF" stroke-width="3"/>'
+          f'<text x="516" y="210" text-anchor="middle" font-family="{BODY}" font-size="22" font-weight="800" fill="#FFF">E</text>'
+          + chev(560, 202, .22, .8))
+    return v
+
+def keys():
+    v = ""
+    ks = [("E", 0, 0), ("H", 1, 0), ("F", 2, 0), ("M4", 0, 1), ("M5", 1, 1), ("F9", 2, 1)]
+    for k, c, r in ks:
+        x, y = 410 + c * 66, 80 + r * 74
+        v += (f'<rect x="{x}" y="{y}" width="56" height="56" rx="12" fill="{"#FFFFFF" if r == 0 else "none"}" stroke="#FFFFFF" stroke-width="3"/>'
+              f'<text x="{x+28}" y="{y+36}" text-anchor="middle" font-family="{BODY}" font-size="20" font-weight="800" fill="{"#000" if r == 0 else "#FFF"}">{k}</text>')
+    v += (f'<rect x="410" y="232" width="188" height="34" rx="9" fill="#FFFFFF" fill-opacity=".1" stroke="#FFFFFF" stroke-opacity=".4"/>'
+          f'<text x="504" y="254" text-anchor="middle" font-family="{BODY}" font-size="14" font-weight="700" fill="#FFF">CHANGE</text>')
+    return v
+
 def badge():
     W, H = 1280, 120
     p = [f'<circle cx="640" cy="60" r="400" fill="url(#glow)"/>']
@@ -189,4 +212,6 @@ if __name__ == "__main__":
     card("feature_drag", "Drag edit", ["Hold Edit and drag across tiles.", "Select is held for you, released", "first so every edit confirms."], tiles())
     card("feature_pickup", "Pickup", ["Scroll the wheel down to spam", "your pick-up key. Stops the", "moment you stop scrolling."], wheel())
     card("feature_themes", "Themes", ["Black, White, Graphite or your", "own. The theme maker blends a", "full theme from 3 colours."], themes())
+    card("feature_sprint", "Sprint macro", ["Sprints the moment you confirm", "an edit. Tap for toggle sprint,", "or hold while you hold forward."], sprint())
+    card("feature_keys", "Your keys", ["Rebind every key, mouse side", "buttons and the wheel included.", "Pickup trigger too."], keys())
     card("feature_safety", "Never stuck", ["Only works in Fortnite. Releases", "every key if you alt-tab or quit.", "F8 turns it all off."], safety())

@@ -2,13 +2,18 @@
 #SingleInstance Force
 ;@Ahk2Exe-SetName Yen's Macros
 ;@Ahk2Exe-SetDescription Yen's Macros
-;@Ahk2Exe-SetVersion 1.2.0
+;@Ahk2Exe-SetVersion 1.3.0
 ;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
-VERSION := "1.2.0"
+VERSION := "1.3.0"
 
 ; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
 UPDATE_LOG := [
-    ["1.2.0", "29 Nov 2026", [
+    ["1.3.0", "29 Nov 2026", [
+        "New: sprint macro. Sprints right after you confirm an edit (Left Shift by default)"
+      , "Sprint mode: TAP (Fortnite toggle sprint) or HOLD (holds sprint while you hold forward)"
+      , "Speed is now just FAST or SLOW (Balanced and Safe removed)"
+      , "Settings window is wider with two columns, so it fits on smaller screens"]]
+  ,     ["1.2.0", "29 Nov 2026", [
         "New setting: Off in lobby / menus (on by default)"
       , "Macros pause whenever the mouse cursor is showing (lobby, menus, map, inventory)"
       , "New setting: Open on start, choose Tray or Window"
@@ -50,9 +55,10 @@ if !A_IsAdmin {
 defaults := Map("gameExe", "FortniteClient-Win64-Shipping.exe"
               , "editKey", "e", "selectKey", "h"
               , "toggleKey", "F8", "settingsKey", "F9", "quitKey", "F10"
-              , "speed", "balanced", "customDelay", 0, "customGap", 0, "enabled", 1
+              , "speed", "fast", "customDelay", 0, "customGap", 0, "enabled", 1
               , "pickEnabled", 1, "pickKey", "f", "pickCps", 60, "pickTrigger", "WheelDown"
               , "lobbyBlock", 1, "startMode", "tray"
+              , "sprintEnabled", 1, "sprintKey", "LShift", "sprintMode", "tap", "fwdKey", "w"
               , "theme", "black", "themeBg", "101010", "themeText", "F5F5F5", "themeAccent", "BDBDBD")
 
 iniFile := A_ScriptDir "\dragedit.ini"
@@ -77,6 +83,13 @@ curTheme := StrLower(cfg["theme"])
 lobbyBlock := (cfg["lobbyBlock"] = 1)                       ; pause while the mouse cursor is showing
 startMode  := (StrLower(cfg["startMode"]) = "window") ? "window" : "tray"
 
+; Sprint macro: sprints right after an edit is confirmed
+sprintEnabled := (cfg["sprintEnabled"] = 1)
+sprintKey     := cfg["sprintKey"]
+sprintMode    := (StrLower(cfg["sprintMode"]) = "hold") ? "hold" : "tap"
+fwdKey        := cfg["fwdKey"]
+sprintHeld    := false
+
 ; Pickup macro settings
 pickEnabled := (cfg["pickEnabled"] = 1)
 pickKey     := cfg["pickKey"]
@@ -91,11 +104,12 @@ pickLast    := 0
 pickRunning := false
 
 ; Speed table: delay = Edit down -> Select down, gap = Select up -> Edit up (ms)
-speedTable := Map("fast",     Map("delay", 4,  "gap", 3)
-                , "balanced", Map("delay", 10, "gap", 6)
-                , "safe",     Map("delay", 20, "gap", 12))
+speedTable := Map("fast", Map("delay", 4,  "gap", 3)
+                , "slow", Map("delay", 20, "gap", 12))
+if (speed = "safe")                                   ; old setting names from v1.2 and earlier
+    speed := "slow"
 if !speedTable.Has(speed)
-    speed := "balanced"
+    speed := "fast"
 delayMs := customDelay > 0 ? customDelay : speedTable[speed]["delay"]
 gapMs   := customGap   > 0 ? customGap   : speedTable[speed]["gap"]
 
@@ -151,6 +165,7 @@ EditDown(*) {
     global editHeld, selHeld
     if editHeld                              ; ignore keyboard auto-repeat
         return
+    StopSprint()                             ; never edit with sprint still held down
     editHeld := true
     Send "{" editKey " down}"
     Sleep delayMs
@@ -162,7 +177,41 @@ EditDown(*) {
 }
 
 EditUp(*) {
+    madeEdit := selHeld                       ; Select was held, so an edit was really made
     ReleaseAll()
+    if (madeEdit && sprintEnabled)
+        SprintAfterEdit()
+}
+
+; ---- Sprint macro ----
+SprintAfterEdit() {
+    global sprintHeld
+    if GetKeyState(sprintKey, "P")            ; you're already holding sprint yourself
+        return
+    Sleep 10
+    if (sprintMode = "tap") {
+        Send "{" sprintKey " down}"
+        Sleep 25
+        Send "{" sprintKey " up}"
+    } else if GetKeyState(fwdKey, "P") {      ; hold: keep sprint down while you hold forward
+        Send "{" sprintKey " down}"
+        sprintHeld := true
+        SetTimer SprintWatch, 20
+    }
+}
+
+SprintWatch() {
+    if !GetKeyState(fwdKey, "P") || !enabled || !WinActive("ahk_exe " gameExe)
+        StopSprint()
+}
+
+StopSprint() {
+    global sprintHeld
+    SetTimer SprintWatch, 0
+    if sprintHeld {
+        Send "{" sprintKey " up}"
+        sprintHeld := false
+    }
 }
 
 ReleaseAll() {
@@ -238,12 +287,15 @@ OnPickHold(*) {
 ToggleMacro(*) {
     global enabled
     enabled := !enabled
-    if !enabled
+    if !enabled {
         ReleaseAll()
+        StopSprint()
+    }
 }
 
 CleanUp(*) {
     ReleaseAll()
+    StopSprint()
     DllCall("winmm\timeEndPeriod", "UInt", 1)
 }
 
@@ -299,7 +351,9 @@ enabledPill := ""
 pickPill := ""
 lobbyPill := ""
 startPills := Map()
-WIN_H := 982
+sprintPills := Map()
+sprintPill := ""
+WIN_H := 712
 
 ToggleSettings(*) {
     global sg
@@ -314,11 +368,11 @@ ToggleSettings(*) {
     ReleaseAll()
     LoadUI()
     RefreshUI()
-    sg.Show("w440 h" WIN_H)
+    sg.Show("w880 h" WIN_H)
 }
 
 BuildSettings() {
-    global sg, ctl, speedPills, themePills, startPills, enabledPill, pickPill, lobbyPill
+    global sg, ctl, speedPills, themePills, startPills, sprintPills, enabledPill, pickPill, lobbyPill, sprintPill
     sg := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros")
     sg.BackColor := T["bg"]
     sg.MarginX := 0
@@ -327,96 +381,107 @@ BuildSettings() {
     sg.OnEvent("Close", (*) => CloseAll())
     sg.OnEvent("Escape", (*) => CloseAll())
     TitleBarTheme(sg.Hwnd)
+    L := 24, R := 464                          ; left and right column
 
     ; Title
-    t := sg.Add("Text", "x24 y16 w300 h30 c" T["text"], "YEN'S MACROS")
+    t := sg.Add("Text", "x24 y16 w500 h30 c" T["text"], "YEN'S MACROS")
     t.SetFont("s18 bold", "Segoe UI")
-    t := sg.Add("Text", "x24 y48 w392 h18 c" T["muted"], "v" VERSION "  |  drag edit + pickup  |  saved when you press Save")
+    t := sg.Add("Text", "x24 y48 w700 h18 c" T["muted"], "v" VERSION "  |  drag edit + pickup + sprint  |  saved when you press Save")
     t.SetFont("s9", "Segoe UI")
-    lg := sg.Add("Text", "x316 y18 w100 h26 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "UPDATE LOG")
+    lg := sg.Add("Text", "x756 y18 w100 h26 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "UPDATE LOG")
     lg.SetFont("s8 bold", "Segoe UI")
     lg.OnEvent("Click", ShowUpdateLog)
-    sg.Add("Text", "x24 y72 w392 h1 Background" T["line"], "")
+    sg.Add("Text", "x24 y72 w832 h1 Background" T["line"], "")
 
+    ; ================= LEFT COLUMN =================
     ; Theme
-    SectionLabel("THEME", 84)
+    SectionLabel("THEME", 84, L)
     tn := ["black", "white", "graphite", "custom"]
     tl := ["BLACK", "WHITE", "GRAPHITE", "CUSTOM"]
     for i, n in tn
-        themePills[n] := MakePill(24 + (i - 1) * 78, 106, 72, 30, tl[i], tl[i], T["accent"], T["accentText"], T["button"], T["dim"], ApplyTheme.Bind(n), "s8 bold")
-    mk := sg.Add("Text", "x336 y106 w80 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "MAKER")
+        themePills[n] := MakePill(L + (i - 1) * 78, 106, 72, 30, tl[i], tl[i], T["accent"], T["accentText"], T["button"], T["dim"], ApplyTheme.Bind(n), "s8 bold")
+    mk := sg.Add("Text", "x" (L + 312) " y106 w80 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "MAKER")
     mk.SetFont("s8 bold", "Segoe UI")
     mk.OnEvent("Click", OpenThemeMaker)
 
-    ; Macro on/off
-    SectionLabel("MACRO", 150)
-    t := sg.Add("Text", "x24 y172 w250 h28 +0x200 c" T["text"], "Enabled")
-    t.SetFont("s11", "Segoe UI")
-    enabledPill := MakePill(340, 171, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleEnabledUI)
-    t := sg.Add("Text", "x24 y208 w300 h28 +0x200 c" T["text"], "Off in lobby / menus")
-    t.SetFont("s11", "Segoe UI")
-    lobbyPill := MakePill(340, 207, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleLobbyUI)
-    t := sg.Add("Text", "x24 y244 w180 h28 +0x200 c" T["text"], "Open on start")
-    t.SetFont("s11", "Segoe UI")
-    startPills["tray"]   := MakePill(244, 243, 82, 30, "TRAY", "TRAY", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("tray"), "s9 bold")
-    startPills["window"] := MakePill(334, 243, 82, 30, "WINDOW", "WINDOW", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("window"), "s9 bold")
+    ; Macro
+    SectionLabel("MACRO", 150, L)
+    Row("Enabled", 172, L)
+    enabledPill := MakePill(L + 316, 171, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleEnabledUI)
+    Row("Off in lobby / menus", 208, L)
+    lobbyPill := MakePill(L + 316, 207, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleLobbyUI)
+    Row("Open on start", 244, L)
+    startPills["tray"]   := MakePill(L + 220, 243, 82, 30, "TRAY", "TRAY", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("tray"), "s9 bold")
+    startPills["window"] := MakePill(L + 310, 243, 82, 30, "WINDOW", "WINDOW", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("window"), "s9 bold")
 
     ; Speed
-    SectionLabel("SPEED", 286)
-    names := ["fast", "balanced", "safe"]
-    labels := ["FAST", "BALANCED", "SAFE"]
-    for i, n in names
-        speedPills[n] := MakePill(24 + (i - 1) * 132, 308, 124, 34, labels[i], labels[i], T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind(n))
-    ctl["speedInfo"] := sg.Add("Text", "x24 y348 w392 h18 c" T["muted"], "")
+    SectionLabel("DRAG EDIT SPEED", 286, L)
+    speedPills["fast"] := MakePill(L, 308, 192, 34, "FAST", "FAST", T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind("fast"))
+    speedPills["slow"] := MakePill(L + 200, 308, 192, 34, "SLOW", "SLOW", T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind("slow"))
+    ctl["speedInfo"] := sg.Add("Text", "x" L " y348 w392 h18 c" T["muted"], "")
     ctl["speedInfo"].SetFont("s9", "Segoe UI")
 
     ; Custom timing
-    SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 378)
-    t := sg.Add("Text", "x24 y402 w190 h18 c" T["dim"], "Edit to Select delay (ms)")
+    SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 378, L)
+    t := sg.Add("Text", "x" L " y402 w190 h18 c" T["dim"], "Edit to Select delay (ms)")
     t.SetFont("s9", "Segoe UI")
-    t := sg.Add("Text", "x226 y402 w190 h18 c" T["dim"], "Select to Edit gap (ms)")
+    t := sg.Add("Text", "x" (L + 202) " y402 w190 h18 c" T["dim"], "Select to Edit gap (ms)")
     t.SetFont("s9", "Segoe UI")
-    ctl["delay"] := sg.Add("Edit", "x24 y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
-    ctl["gap"]   := sg.Add("Edit", "x226 y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
+    ctl["delay"] := sg.Add("Edit", "x" L " y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
+    ctl["gap"]   := sg.Add("Edit", "x" (L + 202) " y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
 
     ; Pickup
-    SectionLabel("PICKUP MACRO  (trigger is set under KEYS)", 464)
-    t := sg.Add("Text", "x24 y486 w250 h28 +0x200 c" T["text"], "Pickup enabled")
-    t.SetFont("s11", "Segoe UI")
-    pickPill := MakePill(340, 485, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
-    t := sg.Add("Text", "x24 y524 w250 h28 +0x200 c" T["text"], "Presses per second")
-    t.SetFont("s10", "Segoe UI")
-    ctl["cps"] := sg.Add("Edit", "x316 y524 w100 h28 Number Limit3 Center Background" T["field"] " c" T["text"] " -E0x200", "60")
+    SectionLabel("PICKUP MACRO", 464, L)
+    Row("Pickup enabled", 486, L)
+    pickPill := MakePill(L + 316, 485, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
+    Row("Presses per second", 522, L)
+    ctl["cps"] := sg.Add("Edit", "x" (L + 292) " y522 w100 h28 Number Limit3 Center Background" T["field"] " c" T["text"] " -E0x200", "60")
 
-    ; Keys
-    SectionLabel("KEYS", 566)
-    rows := [["edit", "Edit key"], ["select", "Select key"], ["toggle", "Macro on/off key"]
-           , ["settings", "Settings key"], ["quit", "Quit key"], ["pick", "Pick-up key"], ["trigger", "Pickup trigger"]]
-    y := 590
+    ; Sprint
+    SectionLabel("SPRINT MACRO  (sprints after an edit)", 564, L)
+    Row("Sprint after edit", 586, L)
+    sprintPill := MakePill(L + 316, 585, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleSprintUI)
+    Row("Sprint mode", 622, L)
+    sprintPills["tap"]  := MakePill(L + 220, 621, 82, 30, "TAP", "TAP", T["accent"], T["accentText"], T["button"], T["dim"], PickSprintMode.Bind("tap"), "s9 bold")
+    sprintPills["hold"] := MakePill(L + 310, 621, 82, 30, "HOLD", "HOLD", T["accent"], T["accentText"], T["button"], T["dim"], PickSprintMode.Bind("hold"), "s9 bold")
+    ctl["sprintInfo"] := sg.Add("Text", "x" L " y658 w392 h34 c" T["muted"], "")
+    ctl["sprintInfo"].SetFont("s9", "Segoe UI")
+
+    ; ================= RIGHT COLUMN =================
+    SectionLabel("KEYS  (click CHANGE, then press a key or mouse button)", 84, R)
+    rows := [["edit", "Edit key"], ["select", "Select key"], ["pick", "Pick-up key"], ["trigger", "Pickup trigger"]
+           , ["sprint", "Sprint key"], ["forward", "Forward key"], ["toggle", "Macro on/off key"]
+           , ["settings", "Settings key"], ["quit", "Quit key"]]
+    y := 106
     for r in rows {
-        t := sg.Add("Text", "x24 y" y " w150 h30 +0x200 c" T["text"], r[2])
+        t := sg.Add("Text", "x" R " y" y " w150 h30 +0x200 c" T["text"], r[2])
         t.SetFont("s10", "Segoe UI")
-        ctl["key_" r[1]] := sg.Add("Text", "x180 y" y " w120 h30 +0x200 Center Background" T["field"] " c" T["text"], "")
+        ctl["key_" r[1]] := sg.Add("Text", "x" (R + 156) " y" y " w120 h30 +0x200 Center Background" T["field"] " c" T["text"], "")
         ctl["key_" r[1]].SetFont("s10 bold", "Segoe UI")
-        b := sg.Add("Text", "x308 y" y " w108 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CHANGE")
+        b := sg.Add("Text", "x" (R + 284) " y" y " w108 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CHANGE")
         b.SetFont("s9 bold", "Segoe UI")
         b.OnEvent("Click", CaptureKey.Bind(r[1]))
-        y += 34
+        y += 36
     }
 
     ; Game
-    SectionLabel("GAME PROGRAM", 840)
-    ctl["gameExe"] := sg.Add("Edit", "x24 y862 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
+    SectionLabel("GAME PROGRAM", 444, R)
+    ctl["gameExe"] := sg.Add("Edit", "x" R " y466 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
 
     ; Buttons
-    save := sg.Add("Text", "x24 y906 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
+    save := sg.Add("Text", "x" R " y600 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
     save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x282 y906 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    close := sg.Add("Text", "x" (R + 258) " y600 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
     close.SetFont("s11 bold", "Segoe UI")
     close.OnEvent("Click", (*) => CloseAll())
 
-    ctl["status"] := sg.Add("Text", "x24 y952 w392 h0 cE5484D", "")
+    ctl["status"] := sg.Add("Text", "x" R " y648 w392 h0 cE5484D", "")
+}
+
+Row(text, y, x) {
+    t := sg.Add("Text", "x" x " y" y " w260 h28 +0x200 c" T["text"], text)
+    t.SetFont("s11", "Segoe UI")
 }
 
 CloseAll() {
@@ -426,8 +491,8 @@ CloseAll() {
         tm.Hide()
 }
 
-SectionLabel(text, y) {
-    t := sg.Add("Text", "x24 y" y " w392 h18 c" T["muted"], text)
+SectionLabel(text, y, x := 24) {
+    t := sg.Add("Text", "x" x " y" y " w392 h18 c" T["muted"], text)
     t.SetFont("s8 bold", "Segoe UI")
 }
 
@@ -451,9 +516,9 @@ SetPill(pill, isOn) {
 ; Copies the live settings into the window's working values
 LoadUI() {
     global ui
-    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode
+    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode, "sprint", sprintEnabled, "sprintMode", sprintMode
             , "keys", Map("edit", editKey, "select", selectKey, "toggle", toggleKey
-                        , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger))
+                        , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger, "sprint", sprintKey, "forward", fwdKey))
 }
 
 RefreshUI() {
@@ -462,6 +527,8 @@ RefreshUI() {
     SetPill(lobbyPill, ui["lobby"])
     for n, pill in startPills
         SetPill(pill, ui["start"] = n)
+    SetPill(sprintPill, ui["sprint"])
+    RefreshSprintMode()
     ctl["cps"].Value := pickCps
     for n, pill in themePills
         SetPill(pill, curTheme = n)
@@ -480,6 +547,24 @@ RefreshUI() {
 ToggleEnabledUI(*) {
     ui["enabled"] := !ui["enabled"]
     SetPill(enabledPill, ui["enabled"])
+}
+
+ToggleSprintUI(*) {
+    ui["sprint"] := !ui["sprint"]
+    SetPill(sprintPill, ui["sprint"])
+}
+
+PickSprintMode(name, *) {
+    ui["sprintMode"] := name
+    RefreshSprintMode()
+}
+
+RefreshSprintMode() {
+    for n, pill in sprintPills
+        SetPill(pill, ui["sprintMode"] = n)
+    ctl["sprintInfo"].Value := (ui["sprintMode"] = "tap")
+        ? "TAP presses sprint once after each edit. Use it with Fortnite's Toggle Sprint."
+        : "HOLD keeps sprint down after an edit while you hold your Forward key."
 }
 
 ToggleLobbyUI(*) {
@@ -554,7 +639,7 @@ CaptureMouse(name, ih, *) {
 
 ; Returns why a key can't be used for this job, or "" if it's fine
 KeyProblem(which, key) {
-    if IsWheel(key) && (which = "edit" || which = "select" || which = "pick")
+    if IsWheel(key) && (which = "edit" || which = "select" || which = "pick" || which = "sprint" || which = "forward")
         return "The wheel can't be held, so it can't be the " (which = "pick" ? "pick-up" : which) " key"
     if (key = "LButton")
         return "Left click can't be used"
@@ -596,6 +681,10 @@ SaveSettings(*) {
         IniWrite ui["keys"]["trigger"], iniFile, "settings", "pickTrigger"
         IniWrite ui["lobby"] ? 1 : 0, iniFile, "settings", "lobbyBlock"
         IniWrite ui["start"], iniFile, "settings", "startMode"
+        IniWrite ui["sprint"] ? 1 : 0, iniFile, "settings", "sprintEnabled"
+        IniWrite ui["sprintMode"], iniFile, "settings", "sprintMode"
+        IniWrite ui["keys"]["sprint"], iniFile, "settings", "sprintKey"
+        IniWrite ui["keys"]["forward"], iniFile, "settings", "fwdKey"
     } catch {
         return ShowStatus("Could not write dragedit.ini")
     }
@@ -631,7 +720,7 @@ ApplyTheme(name, *) {
     ctl["gap"].Value := pend["gap"]
     ctl["cps"].Value := pend["cps"]
     ctl["gameExe"].Value := pend["exe"]
-    sg.Show("x" x " y" y " w440 h" WIN_H)
+    sg.Show("x" x " y" y " w880 h" WIN_H)
 }
 
 ; ---------------------------------------------------------------------
@@ -647,7 +736,7 @@ OpenThemeMaker(*) {
     tmCtl["status"].Value := ""
     x := 100, y := 100
     try sg.GetPos(&x, &y)
-    tm.Show("x" (x + 456) " y" y " w360 h370")
+    tm.Show("x" (x + 896) " y" y " w360 h370")
 }
 
 BuildThemeMaker() {

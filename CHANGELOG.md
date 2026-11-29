@@ -2,6 +2,12 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.3.0 (29 Nov 2026)
+- 🏃 **Sprint macro:** sprints right after you confirm an edit (**Left Shift** by default)
+- 🔁 Sprint mode: **TAP** (for Fortnite's Toggle Sprint) or **HOLD** (holds sprint while you hold Forward)
+- ⚡ Drag edit speed is now just **FAST** or **SLOW** (Balanced and Safe removed; Safe users move to Slow)
+- 🪟 Wider two-column settings window, so it fits on smaller screens
+
 ## v1.2.0 (29 Nov 2026)
 - 🏠 **Off in lobby / menus** (new setting, on by default): macros pause whenever the mouse cursor is showing, so they only run in a match
 - 🪟 **Open on start:** choose **Tray** (quiet) or **Window** (opens the settings)
