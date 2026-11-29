@@ -69,7 +69,9 @@ def hero():
     p.append(f'<text x="383" y="214" font-family="{BODY}" font-size="26" font-weight="600" fill="{INK}">Drag edit, pickup and sprint.</text>')
     p.append(f'<text x="383" y="250" font-family="{BODY}" font-size="18" fill="{MUTED}">AutoHotkey v2 macros for Fortnite, black and white.</text>')
     x = 383
-    for t, on in [("v1.0", True), ("Free", False), ("Windows 10 / 11", False), ("Open source", False)]:
+    import re
+    ver = re.search(r'^VERSION := "([\d.]+)"', open(os.path.join(HERE, "..", "yens_macros.ahk"), encoding="utf-8").read(), re.M).group(1)
+    for t, on in [("v" + ver, True), ("Free", False), ("Windows 10 / 11", False), ("Open source", False)]:
         s, w = pill(x, 285, t, on); p.append(s); x += w + 10
     x = 383
     for k, t in [("F8", "on / off"), ("F9", "settings"), ("F10", "quit")]:
