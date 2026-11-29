@@ -1,6 +1,6 @@
 name: Build
 # Builds Yens-Macros .exe with real AutoHotkey v2 on Windows. Nothing is built on anyone's PC.
-#  - every push / PR / manual run: syntax check + build + upload as a build artifact
+#  - every push / PR / manual run: syntax check + build + upload as a build artifact (Actions tab)
 #  - push to main: the built .exe is also committed back to the repo ([skip ci], so no loop)
 #  - published release: the .exe + SHA256SUMS.txt are attached to that release
 on:
