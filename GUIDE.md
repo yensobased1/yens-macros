@@ -1,0 +1,51 @@
+<p align="center"><img src="assets/banner_hero.png" width="100%" alt="Yen's Macros"></p>
+
+# 📖 Yen's Macros user guide
+
+Everything you need to set up Yen's Macros and tune it.
+
+## 1. Install
+- **Easiest:** download `yens_macros.exe` from the [latest release](https://github.com/yensobased1/yens-macros/releases/latest) and put it in its own folder.
+- **Script version:** download `yens_macros.ahk`, `yens_macros.ico` and `start_yens_macros.bat` into one folder and double-click the `.bat`.
+
+Windows asks for administrator permission each start. Click **Yes**: Fortnite ignores keys from programs that aren't admin.
+
+## 2. First run
+1. Start Fortnite.
+2. Start Yen's Macros. Its 円 icon appears in the tray.
+3. Press **F9** for settings.
+
+## 3. Settings window (F9)
+| Section | What it does |
+|---|---|
+| **Theme** | Black, White, Graphite, Custom. **MAKER** opens the theme maker |
+| **Macro** | Master on / off (same as **F8**) |
+| **Speed** | Fast (4 / 3 ms), Balanced (10 / 6 ms), Safe (20 / 12 ms) |
+| **Custom timing** | Your own Edit → Select delay and Select → Edit gap in ms (0 = use the speed) |
+| **Pickup macro** | On / off and presses per second (1 to 300) |
+| **Keys** | Click **CHANGE**, press the new key. **Esc** cancels |
+| **Game program** | The `.exe` name it watches (`FortniteClient-Win64-Shipping.exe`) |
+
+Click **SAVE AND APPLY**: it writes `dragedit.ini` and restarts itself.
+
+## 4. Tuning drag edit
+- Edits don't confirm? Try **Safe**, or raise the gap.
+- Feels slow? Try **Fast**, or lower the delay.
+- Your in-game binds must match: **Edit** and **Select building edit** in Fortnite's keyboard settings.
+
+## 5. Tuning pickup
+- Start at **60** presses per second. Raise slowly if items are missed.
+- Wheel down is eaten by the macro while Fortnite is focused, so it won't switch weapons.
+
+## 6. Theme maker
+1. **F9 → MAKER**
+2. Type **Background**, **Text** and **Accent** as 6-digit hex (like `1A1A1A`), or press a **START FROM** button.
+3. Click **APPLY THEME**. Fields, buttons and muted text are blended from your three colours.
+
+## 7. Troubleshooting
+| Problem | Fix |
+|---|---|
+| Nothing happens in game | Did you click **Yes** to admin? Is the game program name right? Is **F8** on? |
+| Two copies fight | Close old `dragedit.ahk` / `pickupmacro.ahk` from the tray first |
+| Antivirus deleted it | See the README's antivirus section |
+| Settings lost | Keep `dragedit.ini` next to the `.exe` |
