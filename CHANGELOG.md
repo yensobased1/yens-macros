@@ -2,6 +2,12 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.4.0 (29 Nov 2026)
+- ⬆️ **Auto update:** checks GitHub when it starts and updates itself, then shows *Updated to vX* in the tray
+- 🔒 Every new `.exe` is checked against its SHA-256 before it replaces anything
+- 🔘 **CHECK NOW** button and an **Auto update** on/off switch in the settings
+- 🧹 Cleans up the old copy after an update (and the old `Yens Macros.exe` build)
+
 ## v1.3.0 (29 Nov 2026)
 - 🏃 **Sprint macro:** sprints right after you confirm an edit (**Left Shift** by default)
 - 🔁 Sprint mode: **TAP** (for Fortnite's Toggle Sprint) or **HOLD** (holds sprint while you hold Forward)

@@ -2,13 +2,18 @@
 #SingleInstance Force
 ;@Ahk2Exe-SetName Yen's Macros
 ;@Ahk2Exe-SetDescription Yen's Macros
-;@Ahk2Exe-SetVersion 1.3.0
+;@Ahk2Exe-SetVersion 1.4.0
 ;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
-VERSION := "1.3.0"
+VERSION := "1.4.0"
 
 ; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
 UPDATE_LOG := [
-    ["1.3.0", "29 Nov 2026", [
+    ["1.4.0", "29 Nov 2026", [
+        "New: auto update. Checks GitHub when it starts and updates itself"
+      , "Every new .exe is checked against its SHA-256 before it replaces anything"
+      , "CHECK NOW button in the settings, and an Auto update on/off switch"
+      , "Cleans up the old copy after an update (and the old 'Yens Macros.exe' build)"]]
+  ,     ["1.3.0", "29 Nov 2026", [
         "New: sprint macro. Sprints right after you confirm an edit (Left Shift by default)"
       , "Sprint mode: TAP (Fortnite toggle sprint) or HOLD (holds sprint while you hold forward)"
       , "Speed is now just FAST or SLOW (Balanced and Safe removed)"
@@ -59,6 +64,7 @@ defaults := Map("gameExe", "FortniteClient-Win64-Shipping.exe"
               , "pickEnabled", 1, "pickKey", "f", "pickCps", 60, "pickTrigger", "WheelDown"
               , "lobbyBlock", 1, "startMode", "tray"
               , "sprintEnabled", 1, "sprintKey", "LShift", "sprintMode", "tap", "fwdKey", "w"
+              , "autoUpdate", 1
               , "theme", "black", "themeBg", "101010", "themeText", "F5F5F5", "themeAccent", "BDBDBD")
 
 iniFile := A_ScriptDir "\dragedit.ini"
@@ -89,6 +95,11 @@ sprintKey     := cfg["sprintKey"]
 sprintMode    := (StrLower(cfg["sprintMode"]) = "hold") ? "hold" : "tap"
 fwdKey        := cfg["fwdKey"]
 sprintHeld    := false
+autoUpdate    := (cfg["autoUpdate"] = 1)
+
+; Auto update: GitHub Actions publishes these files on main after every build
+REPO_RAW    := "https://raw.githubusercontent.com/yensobased1/yens-macros/main/"
+UPDATE_FILE := A_IsCompiled ? "yens_macros.exe" : "yens_macros.ahk"
 
 ; Pickup macro settings
 pickEnabled := (cfg["pickEnabled"] = 1)
@@ -353,6 +364,7 @@ lobbyPill := ""
 startPills := Map()
 sprintPills := Map()
 sprintPill := ""
+updatePill := ""
 WIN_H := 712
 
 ToggleSettings(*) {
@@ -372,7 +384,7 @@ ToggleSettings(*) {
 }
 
 BuildSettings() {
-    global sg, ctl, speedPills, themePills, startPills, sprintPills, enabledPill, pickPill, lobbyPill, sprintPill
+    global sg, ctl, speedPills, themePills, startPills, sprintPills, enabledPill, pickPill, lobbyPill, sprintPill, updatePill
     sg := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros")
     sg.BackColor := T["bg"]
     sg.MarginX := 0
@@ -468,15 +480,25 @@ BuildSettings() {
     SectionLabel("GAME PROGRAM", 444, R)
     ctl["gameExe"] := sg.Add("Edit", "x" R " y466 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
 
+    ; Updates
+    SectionLabel("UPDATES", 512, R)
+    Row("Auto update on start", 534, R)
+    updatePill := MakePill(R + 316, 533, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleUpdateUI)
+    cn := sg.Add("Text", "x" R " y570 w120 h28 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CHECK NOW")
+    cn.SetFont("s9 bold", "Segoe UI")
+    cn.OnEvent("Click", (*) => CheckForUpdate(true))
+    ctl["updInfo"] := sg.Add("Text", "x" (R + 130) " y570 w262 h28 +0x200 c" T["muted"], "You're on v" VERSION)
+    ctl["updInfo"].SetFont("s9", "Segoe UI")
+
     ; Buttons
-    save := sg.Add("Text", "x" R " y600 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
+    save := sg.Add("Text", "x" R " y616 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
     save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x" (R + 258) " y600 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    close := sg.Add("Text", "x" (R + 258) " y616 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
     close.SetFont("s11 bold", "Segoe UI")
     close.OnEvent("Click", (*) => CloseAll())
 
-    ctl["status"] := sg.Add("Text", "x" R " y648 w392 h0 cE5484D", "")
+    ctl["status"] := sg.Add("Text", "x" R " y662 w392 h0 cE5484D", "")
 }
 
 Row(text, y, x) {
@@ -516,7 +538,7 @@ SetPill(pill, isOn) {
 ; Copies the live settings into the window's working values
 LoadUI() {
     global ui
-    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode, "sprint", sprintEnabled, "sprintMode", sprintMode
+    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode, "sprint", sprintEnabled, "sprintMode", sprintMode, "update", autoUpdate
             , "keys", Map("edit", editKey, "select", selectKey, "toggle", toggleKey
                         , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger, "sprint", sprintKey, "forward", fwdKey))
 }
@@ -528,6 +550,7 @@ RefreshUI() {
     for n, pill in startPills
         SetPill(pill, ui["start"] = n)
     SetPill(sprintPill, ui["sprint"])
+    SetPill(updatePill, ui["update"])
     RefreshSprintMode()
     ctl["cps"].Value := pickCps
     for n, pill in themePills
@@ -547,6 +570,11 @@ RefreshUI() {
 ToggleEnabledUI(*) {
     ui["enabled"] := !ui["enabled"]
     SetPill(enabledPill, ui["enabled"])
+}
+
+ToggleUpdateUI(*) {
+    ui["update"] := !ui["update"]
+    SetPill(updatePill, ui["update"])
 }
 
 ToggleSprintUI(*) {
@@ -685,6 +713,7 @@ SaveSettings(*) {
         IniWrite ui["sprintMode"], iniFile, "settings", "sprintMode"
         IniWrite ui["keys"]["sprint"], iniFile, "settings", "sprintKey"
         IniWrite ui["keys"]["forward"], iniFile, "settings", "fwdKey"
+        IniWrite ui["update"] ? 1 : 0, iniFile, "settings", "autoUpdate"
     } catch {
         return ShowStatus("Could not write dragedit.ini")
     }
@@ -887,3 +916,115 @@ if (lastSeen != VERSION) {
 ; Open on start: Window shows the settings right away, Tray just sits in the tray
 if (startMode = "window")
     SetTimer () => ToggleSettings(), -300
+
+; ---------------------------------------------------------------------
+;  Auto update
+;  version.txt, SHA256SUMS.txt and the .exe are committed to main together
+;  by GitHub Actions, so they always match.
+; ---------------------------------------------------------------------
+UpdInfo(msg) {
+    try ctl["updInfo"].Value := msg
+}
+
+FetchText(url) {
+    f := A_Temp "\yens_macros_" A_TickCount ".txt"
+    try {
+        Download url "?nocache=" A_TickCount, f
+        t := FileRead(f)
+        FileDelete f
+        return t
+    } catch {
+        try FileDelete f
+        return ""
+    }
+}
+
+Sha256(file) {
+    out := A_Temp "\yens_macros_hash.txt"
+    try FileDelete out
+    RunWait A_ComSpec ' /c certutil -hashfile "' file '" SHA256 > "' out '"', , "Hide"
+    try {
+        lines := StrSplit(FileRead(out), "`n", "`r")
+        FileDelete out
+        return StrLower(StrReplace(Trim(lines[2]), " "))
+    }
+    return ""
+}
+
+; manual = true when you pressed CHECK NOW (then it asks before updating)
+CheckForUpdate(manual := false) {
+    UpdInfo("Checking...")
+    vt := FetchText(REPO_RAW "version.txt")
+    if !RegExMatch(vt, "version=([\d.]+)", &m) {
+        UpdInfo("Couldn't reach GitHub")
+        return
+    }
+    latest := m[1]
+    if (VerCompare(latest, VERSION) <= 0) {
+        UpdInfo("Up to date (v" VERSION ")")
+        return
+    }
+    if manual && (MsgBox("v" latest " is out (you have v" VERSION ").`n`nUpdate now? It restarts by itself.", "Yen's Macros", 0x24 | 0x40000) != "Yes") {
+        UpdInfo("v" latest " available")
+        return
+    }
+    UpdInfo("Downloading v" latest "...")
+    newFile := A_ScriptDir "\" UPDATE_FILE ".new"
+    try {
+        Download REPO_RAW UPDATE_FILE "?nocache=" A_TickCount, newFile
+    } catch {
+        UpdInfo("Download failed")
+        return
+    }
+    ; The .exe has a published checksum: check it before touching anything
+    if A_IsCompiled {
+        sums := FetchText(REPO_RAW "SHA256SUMS.txt")
+        want := RegExMatch(sums, "i)([0-9a-f]{64})\s+\*?" UPDATE_FILE, &h) ? StrLower(h[1]) : ""
+        if (want = "" || Sha256(newFile) != want) {
+            try FileDelete newFile
+            UpdInfo("Update failed its checksum, skipped")
+            return
+        }
+    }
+    ReleaseAll()
+    StopSprint()
+    try {
+        old := A_ScriptFullPath ".old"
+        try FileDelete old
+        FileMove A_ScriptFullPath, old          ; a running .exe can be renamed, not overwritten
+        FileMove newFile, A_ScriptFullPath
+    } catch {
+        UpdInfo("Couldn't replace the file")
+        return
+    }
+    try IniWrite "v" latest, iniFile, "settings", "justUpdated"
+    if A_IsCompiled
+        Run '"' A_ScriptFullPath '"'
+    else
+        Run '"' A_AhkPath '" "' A_ScriptFullPath '"'
+    ExitApp
+}
+
+; After an update: delete the renamed old copy, and the old "Yens Macros.exe" build
+CleanOldCopies() {
+    try FileDelete A_ScriptFullPath ".old"
+    legacy := A_ScriptDir "\Yens Macros.exe"
+    if (A_ScriptFullPath != legacy) && FileExist(legacy) {
+        try FileDelete legacy
+        catch
+            SetTimer DeleteLegacy, -15000       ; it's still running: try again shortly
+    }
+    just := IniRead(iniFile, "settings", "justUpdated", "")
+    if (just != "") {
+        try IniDelete iniFile, "settings", "justUpdated"
+        TrayTip "Updated to " just ". Press F9 > UPDATE LOG to see what's new.", "Yen's Macros"
+    }
+}
+
+DeleteLegacy() {
+    try FileDelete A_ScriptDir "\Yens Macros.exe"
+}
+
+CleanOldCopies()
+if autoUpdate
+    SetTimer () => CheckForUpdate(false), -3000

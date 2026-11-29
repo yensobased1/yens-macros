@@ -107,7 +107,8 @@ jobs:
           cp "$EXE" SHA256SUMS.txt "$RUNNER_TEMP/built/"
           git fetch origin main && git reset --hard origin/main      # newest main first, so this never conflicts
           cp "$RUNNER_TEMP/built/$EXE" "$RUNNER_TEMP/built/SHA256SUMS.txt" .
-          git add "$EXE" SHA256SUMS.txt
+          printf 'version=%s\n' "$VERSION" > version.txt          # auto update reads this; same commit as the .exe
+          git add "$EXE" SHA256SUMS.txt version.txt
           if git diff --cached --quiet; then
             echo "Built files unchanged, nothing to commit"
           else

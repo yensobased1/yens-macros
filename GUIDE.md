@@ -27,6 +27,7 @@ Windows asks for administrator permission each start. Click **Yes**: Fortnite ig
 | **Custom timing** | Your own Edit → Select delay and Select → Edit gap in ms (0 = use the speed) |
 | **Pickup macro** | On / off and presses per second (1 to 300) |
 | **Keys** | Click **CHANGE**, press the new key or mouse button. **Esc** cancels |
+| **Updates** | **Auto update on start** on / off, and **CHECK NOW** to check yourself |
 | **Game program** | The `.exe` name it watches (`FortniteClient-Win64-Shipping.exe`) |
 
 Click **SAVE AND APPLY**: it writes `dragedit.ini` and restarts itself.

@@ -46,6 +46,7 @@
 - 🪟 **Open on start:** start quietly in the **tray** or open the settings **window**
 - 💬 **Status in the tray:** hover the icon to see Active, Paused or Off
 - 🛡️ **Never stuck:** only active while Fortnite is focused, a watchdog releases every key if you alt-tab, and everything is released on exit
+- ⬆️ **Auto update:** checks this repo when it starts, downloads the new `.exe`, checks its SHA-256 and restarts itself. Or press **CHECK NOW** in the settings
 - 円 **Its own icon** in the tray and on the `.exe`
 
 ## 🚀 How to use
@@ -100,6 +101,7 @@ Compiled AutoHotkey programs are often flagged by heuristics, because they run a
 | `yens_macros.ahk` | The script (source) |
 | `yens_macros.exe` | Built by GitHub Actions, no AutoHotkey needed |
 | `yens_macros.ico` | The 円 icon |
+| `version.txt` | Latest built version, read by auto update |
 | `start_yens_macros.bat` | Runs the `.ahk`, installing AutoHotkey v2 if needed |
 | `assets/` | README banners (`make_banners.py` redraws them) |
 
