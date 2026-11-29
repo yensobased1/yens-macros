@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Static check (variable names: AutoHotkey ignores case)
+      - name: "Static check (AutoHotkey ignores case in variable names)"
         shell: pwsh
         run: python scripts/check_case.py $env:SCRIPT
 
