@@ -37,6 +37,9 @@
 - ⌨️ **Rebind anything:** Edit, Select, Pick-up, Pickup trigger, on/off, Settings and Quit, saved to `dragedit.ini`
 - 🖱️ **Mouse buttons too:** bind right, middle, side buttons (Mouse 4 / 5) or the wheel. Wheel triggers spam while you scroll, held triggers spam while you hold
 - 📜 **Update log** built in (**F9 → UPDATE LOG**), with a What's new popup after each update
+- 🏠 **Off in lobby / menus:** macros pause while the mouse cursor is showing (lobby, menus, map, inventory), so E and the wheel work normally there. A setting, on by default
+- 🪟 **Open on start:** start quietly in the **tray** or open the settings **window**
+- 💬 **Status in the tray:** hover the icon to see Active, Paused or Off
 - 🛡️ **Never stuck:** only active while Fortnite is focused, a watchdog releases every key if you alt-tab, and everything is released on exit
 - 円 **Its own icon** in the tray and on the `.exe`
 

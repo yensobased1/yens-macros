@@ -2,13 +2,18 @@
 #SingleInstance Force
 ;@Ahk2Exe-SetName Yen's Macros
 ;@Ahk2Exe-SetDescription Yen's Macros
-;@Ahk2Exe-SetVersion 1.1.0
+;@Ahk2Exe-SetVersion 1.2.0
 ;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
-VERSION := "1.1.0"
+VERSION := "1.2.0"
 
 ; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
 UPDATE_LOG := [
-    ["1.1.0", "29 Nov 2026", [
+    ["1.2.0", "29 Nov 2026", [
+        "New setting: Off in lobby / menus (on by default)"
+      , "Macros pause whenever the mouse cursor is showing (lobby, menus, map, inventory)"
+      , "New setting: Open on start, choose Tray or Window"
+      , "Hover the tray icon to see the status: Active, Paused or Off"]]
+  ,     ["1.1.0", "29 Nov 2026", [
         "Pickup trigger is now a key you choose (wheel down by default)"
       , "Wheel trigger spams while you scroll; any other trigger spams while you hold it"
       , "CHANGE now accepts mouse buttons: right, middle, side buttons and the wheel"
@@ -47,6 +52,7 @@ defaults := Map("gameExe", "FortniteClient-Win64-Shipping.exe"
               , "toggleKey", "F8", "settingsKey", "F9", "quitKey", "F10"
               , "speed", "balanced", "customDelay", 0, "customGap", 0, "enabled", 1
               , "pickEnabled", 1, "pickKey", "f", "pickCps", 60, "pickTrigger", "WheelDown"
+              , "lobbyBlock", 1, "startMode", "tray"
               , "theme", "black", "themeBg", "101010", "themeText", "F5F5F5", "themeAccent", "BDBDBD")
 
 iniFile := A_ScriptDir "\dragedit.ini"
@@ -68,6 +74,8 @@ try customDelay := Integer(cfg["customDelay"])
 try customGap   := Integer(cfg["customGap"])
 
 curTheme := StrLower(cfg["theme"])
+lobbyBlock := (cfg["lobbyBlock"] = 1)                       ; pause while the mouse cursor is showing
+startMode  := (StrLower(cfg["startMode"]) = "window") ? "window" : "tray"
 
 ; Pickup macro settings
 pickEnabled := (cfg["pickEnabled"] = 1)
@@ -97,13 +105,23 @@ DllCall("winmm\timeBeginPeriod", "UInt", 1)
 editHeld := false      ; Edit is currently held by the macro
 selHeld  := false      ; Select is currently held by the macro
 
-InGame(*) => enabled && WinActive("ahk_exe " gameExe)
+; In a Fortnite match the mouse cursor is hidden. In the lobby, menus, map and inventory it shows.
+CursorShowing() {
+    ci := Buffer(A_PtrSize = 8 ? 24 : 20, 0)
+    NumPut("UInt", ci.Size, ci, 0)
+    if !DllCall("GetCursorInfo", "Ptr", ci)
+        return false
+    return NumGet(ci, 4, "UInt") & 1                        ; CURSOR_SHOWING
+}
+InMatch() => !lobbyBlock || !CursorShowing()
+
+InGame(*) => enabled && WinActive("ahk_exe " gameExe) && InMatch()
 
 HotIf InGame
 Hotkey "*$" editKey, EditDown
 Hotkey "*$" editKey " up", EditUp
 HotIf
-PickActive(*) => enabled && pickEnabled && WinActive("ahk_exe " gameExe)
+PickActive(*) => enabled && pickEnabled && WinActive("ahk_exe " gameExe) && InMatch()
 IsWheel(k) => RegExMatch(k, "i)^Wheel(Up|Down|Left|Right)$")
 HotIf PickActive
 try {
@@ -163,8 +181,19 @@ ReleaseAll() {
 
 ; Safety net: if the game loses focus or an "Edit up" is ever missed, release everything
 Watchdog() {
+    static lastTip := ""
     if editHeld && (!WinActive("ahk_exe " gameExe) || !GetKeyState(editKey, "P"))
         ReleaseAll()
+    ; Tray tooltip shows what the macros are doing right now
+    tip := "Yen's Macros v" VERSION "`n"
+        . (!enabled ? "Off (press " toggleKey ")"
+        : !WinActive("ahk_exe " gameExe) ? "Waiting for Fortnite"
+        : !InMatch() ? "Paused: lobby / menu"
+        : "Active")
+    if (tip != lastTip) {
+        A_IconTip := tip
+        lastTip := tip
+    }
 }
 
 ; Pickup: every scroll-down tick keeps the F-spam alive
@@ -268,7 +297,9 @@ speedPills := Map()
 themePills := Map()
 enabledPill := ""
 pickPill := ""
-WIN_H := 910
+lobbyPill := ""
+startPills := Map()
+WIN_H := 982
 
 ToggleSettings(*) {
     global sg
@@ -287,7 +318,7 @@ ToggleSettings(*) {
 }
 
 BuildSettings() {
-    global sg, ctl, speedPills, themePills, enabledPill, pickPill
+    global sg, ctl, speedPills, themePills, startPills, enabledPill, pickPill, lobbyPill
     sg := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros")
     sg.BackColor := T["bg"]
     sg.MarginX := 0
@@ -322,39 +353,46 @@ BuildSettings() {
     t := sg.Add("Text", "x24 y172 w250 h28 +0x200 c" T["text"], "Enabled")
     t.SetFont("s11", "Segoe UI")
     enabledPill := MakePill(340, 171, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleEnabledUI)
+    t := sg.Add("Text", "x24 y208 w300 h28 +0x200 c" T["text"], "Off in lobby / menus")
+    t.SetFont("s11", "Segoe UI")
+    lobbyPill := MakePill(340, 207, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleLobbyUI)
+    t := sg.Add("Text", "x24 y244 w180 h28 +0x200 c" T["text"], "Open on start")
+    t.SetFont("s11", "Segoe UI")
+    startPills["tray"]   := MakePill(244, 243, 82, 30, "TRAY", "TRAY", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("tray"), "s9 bold")
+    startPills["window"] := MakePill(334, 243, 82, 30, "WINDOW", "WINDOW", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("window"), "s9 bold")
 
     ; Speed
-    SectionLabel("SPEED", 214)
+    SectionLabel("SPEED", 286)
     names := ["fast", "balanced", "safe"]
     labels := ["FAST", "BALANCED", "SAFE"]
     for i, n in names
-        speedPills[n] := MakePill(24 + (i - 1) * 132, 236, 124, 34, labels[i], labels[i], T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind(n))
-    ctl["speedInfo"] := sg.Add("Text", "x24 y276 w392 h18 c" T["muted"], "")
+        speedPills[n] := MakePill(24 + (i - 1) * 132, 308, 124, 34, labels[i], labels[i], T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind(n))
+    ctl["speedInfo"] := sg.Add("Text", "x24 y348 w392 h18 c" T["muted"], "")
     ctl["speedInfo"].SetFont("s9", "Segoe UI")
 
     ; Custom timing
-    SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 306)
-    t := sg.Add("Text", "x24 y330 w190 h18 c" T["dim"], "Edit to Select delay (ms)")
+    SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 378)
+    t := sg.Add("Text", "x24 y402 w190 h18 c" T["dim"], "Edit to Select delay (ms)")
     t.SetFont("s9", "Segoe UI")
-    t := sg.Add("Text", "x226 y330 w190 h18 c" T["dim"], "Select to Edit gap (ms)")
+    t := sg.Add("Text", "x226 y402 w190 h18 c" T["dim"], "Select to Edit gap (ms)")
     t.SetFont("s9", "Segoe UI")
-    ctl["delay"] := sg.Add("Edit", "x24 y352 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
-    ctl["gap"]   := sg.Add("Edit", "x226 y352 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
+    ctl["delay"] := sg.Add("Edit", "x24 y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
+    ctl["gap"]   := sg.Add("Edit", "x226 y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
 
     ; Pickup
-    SectionLabel("PICKUP MACRO  (trigger is set under KEYS)", 392)
-    t := sg.Add("Text", "x24 y414 w250 h28 +0x200 c" T["text"], "Pickup enabled")
+    SectionLabel("PICKUP MACRO  (trigger is set under KEYS)", 464)
+    t := sg.Add("Text", "x24 y486 w250 h28 +0x200 c" T["text"], "Pickup enabled")
     t.SetFont("s11", "Segoe UI")
-    pickPill := MakePill(340, 413, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
-    t := sg.Add("Text", "x24 y452 w250 h28 +0x200 c" T["text"], "Presses per second")
+    pickPill := MakePill(340, 485, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
+    t := sg.Add("Text", "x24 y524 w250 h28 +0x200 c" T["text"], "Presses per second")
     t.SetFont("s10", "Segoe UI")
-    ctl["cps"] := sg.Add("Edit", "x316 y452 w100 h28 Number Limit3 Center Background" T["field"] " c" T["text"] " -E0x200", "60")
+    ctl["cps"] := sg.Add("Edit", "x316 y524 w100 h28 Number Limit3 Center Background" T["field"] " c" T["text"] " -E0x200", "60")
 
     ; Keys
-    SectionLabel("KEYS", 494)
+    SectionLabel("KEYS", 566)
     rows := [["edit", "Edit key"], ["select", "Select key"], ["toggle", "Macro on/off key"]
            , ["settings", "Settings key"], ["quit", "Quit key"], ["pick", "Pick-up key"], ["trigger", "Pickup trigger"]]
-    y := 518
+    y := 590
     for r in rows {
         t := sg.Add("Text", "x24 y" y " w150 h30 +0x200 c" T["text"], r[2])
         t.SetFont("s10", "Segoe UI")
@@ -367,18 +405,18 @@ BuildSettings() {
     }
 
     ; Game
-    SectionLabel("GAME PROGRAM", 768)
-    ctl["gameExe"] := sg.Add("Edit", "x24 y790 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
+    SectionLabel("GAME PROGRAM", 840)
+    ctl["gameExe"] := sg.Add("Edit", "x24 y862 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
 
     ; Buttons
-    save := sg.Add("Text", "x24 y834 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
+    save := sg.Add("Text", "x24 y906 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
     save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x282 y834 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    close := sg.Add("Text", "x282 y906 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
     close.SetFont("s11 bold", "Segoe UI")
     close.OnEvent("Click", (*) => CloseAll())
 
-    ctl["status"] := sg.Add("Text", "x24 y880 w392 h0 cE5484D", "")
+    ctl["status"] := sg.Add("Text", "x24 y952 w392 h0 cE5484D", "")
 }
 
 CloseAll() {
@@ -413,7 +451,7 @@ SetPill(pill, isOn) {
 ; Copies the live settings into the window's working values
 LoadUI() {
     global ui
-    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed
+    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode
             , "keys", Map("edit", editKey, "select", selectKey, "toggle", toggleKey
                         , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger))
 }
@@ -421,6 +459,9 @@ LoadUI() {
 RefreshUI() {
     SetPill(enabledPill, ui["enabled"])
     SetPill(pickPill, ui["pick"])
+    SetPill(lobbyPill, ui["lobby"])
+    for n, pill in startPills
+        SetPill(pill, ui["start"] = n)
     ctl["cps"].Value := pickCps
     for n, pill in themePills
         SetPill(pill, curTheme = n)
@@ -439,6 +480,17 @@ RefreshUI() {
 ToggleEnabledUI(*) {
     ui["enabled"] := !ui["enabled"]
     SetPill(enabledPill, ui["enabled"])
+}
+
+ToggleLobbyUI(*) {
+    ui["lobby"] := !ui["lobby"]
+    SetPill(lobbyPill, ui["lobby"])
+}
+
+PickStart(name, *) {
+    ui["start"] := name
+    for n, pill in startPills
+        SetPill(pill, ui["start"] = n)
 }
 
 TogglePickUI(*) {
@@ -542,6 +594,8 @@ SaveSettings(*) {
         IniWrite ui["keys"]["pick"], iniFile, "settings", "pickKey"
         IniWrite cps, iniFile, "settings", "pickCps"
         IniWrite ui["keys"]["trigger"], iniFile, "settings", "pickTrigger"
+        IniWrite ui["lobby"] ? 1 : 0, iniFile, "settings", "lobbyBlock"
+        IniWrite ui["start"], iniFile, "settings", "startMode"
     } catch {
         return ShowStatus("Could not write dragedit.ini")
     }
@@ -740,3 +794,7 @@ if (lastSeen != VERSION) {
         SetTimer ShowUpdateLog, -1500
     try IniWrite VERSION, iniFile, "settings", "lastSeenVersion"
 }
+
+; Open on start: Window shows the settings right away, Tray just sits in the tray
+if (startMode = "window")
+    SetTimer () => ToggleSettings(), -300

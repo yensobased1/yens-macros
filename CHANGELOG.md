@@ -2,6 +2,11 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.2.0 (29 Nov 2026)
+- 🏠 **Off in lobby / menus** (new setting, on by default): macros pause whenever the mouse cursor is showing, so they only run in a match
+- 🪟 **Open on start:** choose **Tray** (quiet) or **Window** (opens the settings)
+- 💬 Hover the tray icon to see the status: Active, Paused: lobby / menu, Waiting for Fortnite, or Off
+
 ## v1.1.0 (29 Nov 2026)
 - 🎯 **Pickup trigger is now a key you choose** (wheel down by default)
 - 🖱️ Wheel trigger spams while you scroll; any other trigger spams while you **hold** it

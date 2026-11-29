@@ -20,6 +20,8 @@ Windows asks for administrator permission each start. Click **Yes**: Fortnite ig
 |---|---|
 | **Theme** | Black, White, Graphite, Custom. **MAKER** opens the theme maker |
 | **Macro** | Master on / off (same as **F8**) |
+| **Off in lobby / menus** | Pauses the macros whenever the mouse cursor is showing. Hover the tray icon to check it says *Paused* in the lobby and *Active* in a match |
+| **Open on start** | **Tray**: starts quietly. **Window**: opens this window every time it starts |
 | **Speed** | Fast (4 / 3 ms), Balanced (10 / 6 ms), Safe (20 / 12 ms) |
 | **Custom timing** | Your own Edit → Select delay and Select → Edit gap in ms (0 = use the speed) |
 | **Pickup macro** | On / off and presses per second (1 to 300) |
