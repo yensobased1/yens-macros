@@ -2,13 +2,17 @@
 #SingleInstance Force
 ;@Ahk2Exe-SetName Yen's Macros
 ;@Ahk2Exe-SetDescription Yen's Macros
-;@Ahk2Exe-SetVersion 1.4.0
+;@Ahk2Exe-SetVersion 1.4.1
 ;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
-VERSION := "1.4.0"
+VERSION := "1.4.1"
 
 ; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
 UPDATE_LOG := [
-    ["1.4.0", "29 Nov 2026", [
+    ["1.4.1", "29 Nov 2026", [
+        "Fixed: 'This local variable has not been assigned' error when the settings window opened"
+      , "Fixed: the keys column could be placed wrong"
+      , "Every build now opens every window and theme in a self-test before it's published"]]
+  ,     ["1.4.0", "29 Nov 2026", [
         "New: auto update. Checks GitHub when it starts and updates itself"
       , "Every new .exe is checked against its SHA-256 before it replaces anything"
       , "CHECK NOW button in the settings, and an Auto update on/off switch"
@@ -38,8 +42,10 @@ UPDATE_LOG := [
 A_MaxHotkeysPerInterval := 500      ; stops AutoHotkey's "too many hotkeys" popup from key auto-repeat
 ProcessSetPriority "High"
 
+SELFTEST := (A_Args.Length && A_Args[1] = "--selftest")   ; used by GitHub Actions
+
 ; Relaunch as administrator (games often ignore input from non-admin scripts)
-if !A_IsAdmin {
+if !A_IsAdmin && !SELFTEST {
     Run '*RunAs "' A_ScriptFullPath '"'
     ExitApp
 }
@@ -346,7 +352,7 @@ ThemeColors(name) {
 
 if !(curTheme = "white" || curTheme = "graphite" || curTheme = "custom")
     curTheme := "black"
-T := ThemeColors(curTheme)
+TH := ThemeColors(curTheme)
 
 ; ---------------------------------------------------------------------
 ;  Settings window
@@ -386,24 +392,24 @@ ToggleSettings(*) {
 BuildSettings() {
     global sg, ctl, speedPills, themePills, startPills, sprintPills, enabledPill, pickPill, lobbyPill, sprintPill, updatePill
     sg := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros")
-    sg.BackColor := T["bg"]
+    sg.BackColor := TH["bg"]
     sg.MarginX := 0
     sg.MarginY := 0
-    sg.SetFont("s10 c" T["text"], "Segoe UI")
+    sg.SetFont("s10 c" TH["text"], "Segoe UI")
     sg.OnEvent("Close", (*) => CloseAll())
     sg.OnEvent("Escape", (*) => CloseAll())
     TitleBarTheme(sg.Hwnd)
     L := 24, R := 464                          ; left and right column
 
     ; Title
-    t := sg.Add("Text", "x24 y16 w500 h30 c" T["text"], "YEN'S MACROS")
+    t := sg.Add("Text", "x24 y16 w500 h30 c" TH["text"], "YEN'S MACROS")
     t.SetFont("s18 bold", "Segoe UI")
-    t := sg.Add("Text", "x24 y48 w700 h18 c" T["muted"], "v" VERSION "  |  drag edit + pickup + sprint  |  saved when you press Save")
+    t := sg.Add("Text", "x24 y48 w700 h18 c" TH["muted"], "v" VERSION "  |  drag edit + pickup + sprint  |  saved when you press Save")
     t.SetFont("s9", "Segoe UI")
-    lg := sg.Add("Text", "x756 y18 w100 h26 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "UPDATE LOG")
+    lg := sg.Add("Text", "x756 y18 w100 h26 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "UPDATE LOG")
     lg.SetFont("s8 bold", "Segoe UI")
     lg.OnEvent("Click", ShowUpdateLog)
-    sg.Add("Text", "x24 y72 w832 h1 Background" T["line"], "")
+    sg.Add("Text", "x24 y72 w832 h1 Background" TH["line"], "")
 
     ; ================= LEFT COLUMN =================
     ; Theme
@@ -411,52 +417,52 @@ BuildSettings() {
     tn := ["black", "white", "graphite", "custom"]
     tl := ["BLACK", "WHITE", "GRAPHITE", "CUSTOM"]
     for i, n in tn
-        themePills[n] := MakePill(L + (i - 1) * 78, 106, 72, 30, tl[i], tl[i], T["accent"], T["accentText"], T["button"], T["dim"], ApplyTheme.Bind(n), "s8 bold")
-    mk := sg.Add("Text", "x" (L + 312) " y106 w80 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "MAKER")
+        themePills[n] := MakePill(L + (i - 1) * 78, 106, 72, 30, tl[i], tl[i], TH["accent"], TH["accentText"], TH["button"], TH["dim"], ApplyTheme.Bind(n), "s8 bold")
+    mk := sg.Add("Text", "x" (L + 312) " y106 w80 h30 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "MAKER")
     mk.SetFont("s8 bold", "Segoe UI")
     mk.OnEvent("Click", OpenThemeMaker)
 
     ; Macro
     SectionLabel("MACRO", 150, L)
     Row("Enabled", 172, L)
-    enabledPill := MakePill(L + 316, 171, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleEnabledUI)
+    enabledPill := MakePill(L + 316, 171, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleEnabledUI)
     Row("Off in lobby / menus", 208, L)
-    lobbyPill := MakePill(L + 316, 207, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleLobbyUI)
+    lobbyPill := MakePill(L + 316, 207, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleLobbyUI)
     Row("Open on start", 244, L)
-    startPills["tray"]   := MakePill(L + 220, 243, 82, 30, "TRAY", "TRAY", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("tray"), "s9 bold")
-    startPills["window"] := MakePill(L + 310, 243, 82, 30, "WINDOW", "WINDOW", T["accent"], T["accentText"], T["button"], T["dim"], PickStart.Bind("window"), "s9 bold")
+    startPills["tray"]   := MakePill(L + 220, 243, 82, 30, "TRAY", "TRAY", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickStart.Bind("tray"), "s9 bold")
+    startPills["window"] := MakePill(L + 310, 243, 82, 30, "WINDOW", "WINDOW", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickStart.Bind("window"), "s9 bold")
 
     ; Speed
     SectionLabel("DRAG EDIT SPEED", 286, L)
-    speedPills["fast"] := MakePill(L, 308, 192, 34, "FAST", "FAST", T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind("fast"))
-    speedPills["slow"] := MakePill(L + 200, 308, 192, 34, "SLOW", "SLOW", T["accent"], T["accentText"], T["button"], T["dim"], PickSpeed.Bind("slow"))
-    ctl["speedInfo"] := sg.Add("Text", "x" L " y348 w392 h18 c" T["muted"], "")
+    speedPills["fast"] := MakePill(L, 308, 192, 34, "FAST", "FAST", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSpeed.Bind("fast"))
+    speedPills["slow"] := MakePill(L + 200, 308, 192, 34, "SLOW", "SLOW", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSpeed.Bind("slow"))
+    ctl["speedInfo"] := sg.Add("Text", "x" L " y348 w392 h18 c" TH["muted"], "")
     ctl["speedInfo"].SetFont("s9", "Segoe UI")
 
     ; Custom timing
     SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 378, L)
-    t := sg.Add("Text", "x" L " y402 w190 h18 c" T["dim"], "Edit to Select delay (ms)")
+    t := sg.Add("Text", "x" L " y402 w190 h18 c" TH["dim"], "Edit to Select delay (ms)")
     t.SetFont("s9", "Segoe UI")
-    t := sg.Add("Text", "x" (L + 202) " y402 w190 h18 c" T["dim"], "Select to Edit gap (ms)")
+    t := sg.Add("Text", "x" (L + 202) " y402 w190 h18 c" TH["dim"], "Select to Edit gap (ms)")
     t.SetFont("s9", "Segoe UI")
-    ctl["delay"] := sg.Add("Edit", "x" L " y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
-    ctl["gap"]   := sg.Add("Edit", "x" (L + 202) " y424 w190 h28 Number Limit4 Center Background" T["field"] " c" T["text"] " -E0x200", "0")
+    ctl["delay"] := sg.Add("Edit", "x" L " y424 w190 h28 Number Limit4 Center Background" TH["field"] " c" TH["text"] " -E0x200", "0")
+    ctl["gap"]   := sg.Add("Edit", "x" (L + 202) " y424 w190 h28 Number Limit4 Center Background" TH["field"] " c" TH["text"] " -E0x200", "0")
 
     ; Pickup
     SectionLabel("PICKUP MACRO", 464, L)
     Row("Pickup enabled", 486, L)
-    pickPill := MakePill(L + 316, 485, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], TogglePickUI)
+    pickPill := MakePill(L + 316, 485, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], TogglePickUI)
     Row("Presses per second", 522, L)
-    ctl["cps"] := sg.Add("Edit", "x" (L + 292) " y522 w100 h28 Number Limit3 Center Background" T["field"] " c" T["text"] " -E0x200", "60")
+    ctl["cps"] := sg.Add("Edit", "x" (L + 292) " y522 w100 h28 Number Limit3 Center Background" TH["field"] " c" TH["text"] " -E0x200", "60")
 
     ; Sprint
     SectionLabel("SPRINT MACRO  (sprints after an edit)", 564, L)
     Row("Sprint after edit", 586, L)
-    sprintPill := MakePill(L + 316, 585, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleSprintUI)
+    sprintPill := MakePill(L + 316, 585, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleSprintUI)
     Row("Sprint mode", 622, L)
-    sprintPills["tap"]  := MakePill(L + 220, 621, 82, 30, "TAP", "TAP", T["accent"], T["accentText"], T["button"], T["dim"], PickSprintMode.Bind("tap"), "s9 bold")
-    sprintPills["hold"] := MakePill(L + 310, 621, 82, 30, "HOLD", "HOLD", T["accent"], T["accentText"], T["button"], T["dim"], PickSprintMode.Bind("hold"), "s9 bold")
-    ctl["sprintInfo"] := sg.Add("Text", "x" L " y658 w392 h34 c" T["muted"], "")
+    sprintPills["tap"]  := MakePill(L + 220, 621, 82, 30, "TAP", "TAP", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSprintMode.Bind("tap"), "s9 bold")
+    sprintPills["hold"] := MakePill(L + 310, 621, 82, 30, "HOLD", "HOLD", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSprintMode.Bind("hold"), "s9 bold")
+    ctl["sprintInfo"] := sg.Add("Text", "x" L " y658 w392 h34 c" TH["muted"], "")
     ctl["sprintInfo"].SetFont("s9", "Segoe UI")
 
     ; ================= RIGHT COLUMN =================
@@ -465,36 +471,36 @@ BuildSettings() {
            , ["sprint", "Sprint key"], ["forward", "Forward key"], ["toggle", "Macro on/off key"]
            , ["settings", "Settings key"], ["quit", "Quit key"]]
     y := 106
-    for r in rows {
-        t := sg.Add("Text", "x" R " y" y " w150 h30 +0x200 c" T["text"], r[2])
+    for kr in rows {
+        t := sg.Add("Text", "x" R " y" y " w150 h30 +0x200 c" TH["text"], kr[2])
         t.SetFont("s10", "Segoe UI")
-        ctl["key_" r[1]] := sg.Add("Text", "x" (R + 156) " y" y " w120 h30 +0x200 Center Background" T["field"] " c" T["text"], "")
-        ctl["key_" r[1]].SetFont("s10 bold", "Segoe UI")
-        b := sg.Add("Text", "x" (R + 284) " y" y " w108 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CHANGE")
+        ctl["key_" kr[1]] := sg.Add("Text", "x" (R + 156) " y" y " w120 h30 +0x200 Center Background" TH["field"] " c" TH["text"], "")
+        ctl["key_" kr[1]].SetFont("s10 bold", "Segoe UI")
+        b := sg.Add("Text", "x" (R + 284) " y" y " w108 h30 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CHANGE")
         b.SetFont("s9 bold", "Segoe UI")
-        b.OnEvent("Click", CaptureKey.Bind(r[1]))
+        b.OnEvent("Click", CaptureKey.Bind(kr[1]))
         y += 36
     }
 
     ; Game
     SectionLabel("GAME PROGRAM", 444, R)
-    ctl["gameExe"] := sg.Add("Edit", "x" R " y466 w392 h28 Background" T["field"] " c" T["text"] " -E0x200", "")
+    ctl["gameExe"] := sg.Add("Edit", "x" R " y466 w392 h28 Background" TH["field"] " c" TH["text"] " -E0x200", "")
 
     ; Updates
     SectionLabel("UPDATES", 512, R)
     Row("Auto update on start", 534, R)
-    updatePill := MakePill(R + 316, 533, 76, 30, "ON", "OFF", T["accent"], T["accentText"], T["button"], T["dim"], ToggleUpdateUI)
-    cn := sg.Add("Text", "x" R " y570 w120 h28 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CHECK NOW")
+    updatePill := MakePill(R + 316, 533, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleUpdateUI)
+    cn := sg.Add("Text", "x" R " y570 w120 h28 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CHECK NOW")
     cn.SetFont("s9 bold", "Segoe UI")
     cn.OnEvent("Click", (*) => CheckForUpdate(true))
-    ctl["updInfo"] := sg.Add("Text", "x" (R + 130) " y570 w262 h28 +0x200 c" T["muted"], "You're on v" VERSION)
+    ctl["updInfo"] := sg.Add("Text", "x" (R + 130) " y570 w262 h28 +0x200 c" TH["muted"], "You're on v" VERSION)
     ctl["updInfo"].SetFont("s9", "Segoe UI")
 
     ; Buttons
-    save := sg.Add("Text", "x" R " y616 w250 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "SAVE AND APPLY")
+    save := sg.Add("Text", "x" R " y616 w250 h38 +0x200 +0x100 Center Background" TH["accent"] " c" TH["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
     save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x" (R + 258) " y616 w134 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    close := sg.Add("Text", "x" (R + 258) " y616 w134 h38 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CLOSE")
     close.SetFont("s11 bold", "Segoe UI")
     close.OnEvent("Click", (*) => CloseAll())
 
@@ -502,7 +508,7 @@ BuildSettings() {
 }
 
 Row(text, y, x) {
-    t := sg.Add("Text", "x" x " y" y " w260 h28 +0x200 c" T["text"], text)
+    t := sg.Add("Text", "x" x " y" y " w260 h28 +0x200 c" TH["text"], text)
     t.SetFont("s11", "Segoe UI")
 }
 
@@ -514,7 +520,7 @@ CloseAll() {
 }
 
 SectionLabel(text, y, x := 24) {
-    t := sg.Add("Text", "x" x " y" y " w392 h18 c" T["muted"], text)
+    t := sg.Add("Text", "x" x " y" y " w392 h18 c" TH["muted"], text)
     t.SetFont("s8 bold", "Segoe UI")
 }
 
@@ -729,11 +735,11 @@ ShowStatus(msg) {
 ;  Switching themes (rebuilds the window in place, keeps what you typed)
 ; ---------------------------------------------------------------------
 ApplyTheme(name, *) {
-    global curTheme, T, sg, tm
+    global curTheme, TH, sg, tm
     pend := Map("delay", ctl["delay"].Value, "gap", ctl["gap"].Value
               , "cps", ctl["cps"].Value, "exe", ctl["gameExe"].Value)
     curTheme := name
-    T := ThemeColors(name)
+    TH := ThemeColors(name)
     try IniWrite(name, iniFile, "settings", "theme")
     x := 100, y := 100
     try sg.GetPos(&x, &y)
@@ -760,7 +766,7 @@ OpenThemeMaker(*) {
     if !IsObject(tm)
         BuildThemeMaker()
     for k in ["bg", "text", "accent"]
-        tmCtl[k].Value := T[k]
+        tmCtl[k].Value := TH[k]
     UpdateSwatches()
     tmCtl["status"].Value := ""
     x := 100, y := 100
@@ -771,46 +777,46 @@ OpenThemeMaker(*) {
 BuildThemeMaker() {
     global tm, tmCtl
     tm := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Theme Maker")
-    tm.BackColor := T["bg"]
+    tm.BackColor := TH["bg"]
     tm.MarginX := 0
     tm.MarginY := 0
-    tm.SetFont("s10 c" T["text"], "Segoe UI")
+    tm.SetFont("s10 c" TH["text"], "Segoe UI")
     tm.OnEvent("Close", (*) => tm.Hide())
     tm.OnEvent("Escape", (*) => tm.Hide())
     TitleBarTheme(tm.Hwnd)
 
-    t := tm.Add("Text", "x24 y16 w312 h28 c" T["text"], "THEME MAKER")
+    t := tm.Add("Text", "x24 y16 w312 h28 c" TH["text"], "THEME MAKER")
     t.SetFont("s16 bold", "Segoe UI")
-    t := tm.Add("Text", "x24 y48 w312 h34 c" T["muted"], "Type 3 colours as hex (like 1A1A1A). Everything else is blended from them.")
+    t := tm.Add("Text", "x24 y48 w312 h34 c" TH["muted"], "Type 3 colours as hex (like 1A1A1A). Everything else is blended from them.")
     t.SetFont("s9", "Segoe UI")
-    tm.Add("Text", "x24 y90 w312 h1 Background" T["line"], "")
+    tm.Add("Text", "x24 y90 w312 h1 Background" TH["line"], "")
 
     rows := [["bg", "Background"], ["text", "Text"], ["accent", "Accent"]]
     y := 104
-    for r in rows {
-        t := tm.Add("Text", "x24 y" y " w120 h28 +0x200 c" T["text"], r[2])
+    for rw in rows {
+        t := tm.Add("Text", "x24 y" y " w120 h28 +0x200 c" TH["text"], rw[2])
         t.SetFont("s10", "Segoe UI")
-        tmCtl[r[1]] := tm.Add("Edit", "x150 y" y " w100 h28 Limit6 Center Background" T["field"] " c" T["text"] " -E0x200", "")
-        tmCtl[r[1]].OnEvent("Change", UpdateSwatches)
-        tmCtl["sw_" r[1]] := tm.Add("Progress", "x260 y" y " w76 h28 -Smooth -Theme Range0-100 Background" T["line"] " c" T["text"], 100)
+        tmCtl[rw[1]] := tm.Add("Edit", "x150 y" y " w100 h28 Limit6 Center Background" TH["field"] " c" TH["text"] " -E0x200", "")
+        tmCtl[rw[1]].OnEvent("Change", UpdateSwatches)
+        tmCtl["sw_" rw[1]] := tm.Add("Progress", "x260 y" y " w76 h28 -Smooth -Theme Range0-100 Background" TH["line"] " c" TH["text"], 100)
         y += 40
     }
 
-    t := tm.Add("Text", "x24 y232 w312 h18 c" T["muted"], "START FROM")
+    t := tm.Add("Text", "x24 y232 w312 h18 c" TH["muted"], "START FROM")
     t.SetFont("s8 bold", "Segoe UI")
     starts := [["black", "BLACK"], ["white", "WHITE"], ["graphite", "GRAPHITE"]]
     x := 24
     for s in starts {
-        b := tm.Add("Text", "x" x " y254 w96 h30 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], s[2])
+        b := tm.Add("Text", "x" x " y254 w96 h30 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], s[2])
         b.SetFont("s8 bold", "Segoe UI")
         b.OnEvent("Click", StartFrom.Bind(s[1]))
         x += 108
     }
 
-    ap := tm.Add("Text", "x24 y304 w200 h38 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "APPLY THEME")
+    ap := tm.Add("Text", "x24 y304 w200 h38 +0x200 +0x100 Center Background" TH["accent"] " c" TH["accentText"], "APPLY THEME")
     ap.SetFont("s11 bold", "Segoe UI")
     ap.OnEvent("Click", ApplyCustom)
-    cl := tm.Add("Text", "x232 y304 w104 h38 +0x200 +0x100 Center Background" T["button"] " c" T["dim"], "CLOSE")
+    cl := tm.Add("Text", "x232 y304 w104 h38 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CLOSE")
     cl.SetFont("s11 bold", "Segoe UI")
     cl.OnEvent("Click", (*) => tm.Hide())
     tmCtl["status"] := tm.Add("Text", "x24 y348 w312 h18 cE5484D", "")
@@ -856,10 +862,10 @@ ApplyCustom(*) {
 ; Title bar that follows the theme (Windows 10 20H1+ / Windows 11)
 TitleBarTheme(hwnd) {
     Bgr(h) => ((HexN(h) & 255) << 16) | (HexN(h) & 0xFF00) | ((HexN(h) >> 16) & 255)
-    dark := Lum(T["bg"]) < 128 ? 1 : 0
-    capCol := Bgr(T["bg"])
-    borCol := Bgr(T["line"])
-    txtCol := Bgr(T["text"])
+    dark := Lum(TH["bg"]) < 128 ? 1 : 0
+    capCol := Bgr(TH["bg"])
+    borCol := Bgr(TH["line"])
+    txtCol := Bgr(TH["text"])
     try {
         DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 20, "Int*", dark, "Int", 4)
         DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd, "Int", 35, "UInt*", capCol, "Int", 4)
@@ -878,17 +884,17 @@ ShowUpdateLog(*) {
     if IsObject(logWin)
         logWin.Destroy()
     logWin := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros - Update log")
-    logWin.BackColor := T["bg"]
+    logWin.BackColor := TH["bg"]
     logWin.MarginX := 0
     logWin.MarginY := 0
     logWin.OnEvent("Close", (*) => logWin.Hide())
     logWin.OnEvent("Escape", (*) => logWin.Hide())
     TitleBarTheme(logWin.Hwnd)
-    t := logWin.Add("Text", "x24 y16 w372 h30 c" T["text"], "UPDATE LOG")
+    t := logWin.Add("Text", "x24 y16 w372 h30 c" TH["text"], "UPDATE LOG")
     t.SetFont("s16 bold", "Segoe UI")
-    t := logWin.Add("Text", "x24 y48 w372 h18 c" T["muted"], "You're on v" VERSION)
+    t := logWin.Add("Text", "x24 y48 w372 h18 c" TH["muted"], "You're on v" VERSION)
     t.SetFont("s9", "Segoe UI")
-    logWin.Add("Text", "x24 y72 w372 h1 Background" T["line"], "")
+    logWin.Add("Text", "x24 y72 w372 h1 Background" TH["line"], "")
     txt := ""
     for v in UPDATE_LOG {
         txt .= "v" v[1] "   (" v[2] ")`r`n"
@@ -896,9 +902,9 @@ ShowUpdateLog(*) {
             txt .= "   -  " line "`r`n"
         txt .= "`r`n"
     }
-    e := logWin.Add("Edit", "x24 y86 w372 h300 ReadOnly Multi VScroll -E0x200 Background" T["field"] " c" T["text"], RTrim(txt, "`r`n"))
+    e := logWin.Add("Edit", "x24 y86 w372 h300 ReadOnly Multi VScroll -E0x200 Background" TH["field"] " c" TH["text"], RTrim(txt, "`r`n"))
     e.SetFont("s10", "Segoe UI")
-    ok := logWin.Add("Text", "x24 y402 w372 h36 +0x200 +0x100 Center Background" T["accent"] " c" T["accentText"], "GOT IT")
+    ok := logWin.Add("Text", "x24 y402 w372 h36 +0x200 +0x100 Center Background" TH["accent"] " c" TH["accentText"], "GOT IT")
     ok.SetFont("s11 bold", "Segoe UI")
     ok.OnEvent("Click", (*) => logWin.Hide())
     logWin.Show("w420 h456")
@@ -1025,6 +1031,42 @@ DeleteLegacy() {
     try FileDelete A_ScriptDir "\Yens Macros.exe"
 }
 
-CleanOldCopies()
-if autoUpdate
-    SetTimer () => CheckForUpdate(false), -3000
+if SELFTEST {
+    RunSelfTest()
+} else {
+    CleanOldCopies()
+    if autoUpdate
+        SetTimer () => CheckForUpdate(false), -3000
+}
+
+; Opens every window in every theme, then exits. Any error = fail (exit code 1).
+RunSelfTest() {
+    OnError(SelfTestFail)
+    ToggleSettings()
+    for n in ["white", "graphite", "custom", "black"]
+        ApplyTheme(n)
+    OpenThemeMaker()
+    StartFrom("white")
+    UpdateSwatches()
+    ShowUpdateLog()
+    PickSpeed("slow"), PickSpeed("fast")
+    PickSprintMode("hold"), PickSprintMode("tap")
+    PickStart("window"), PickStart("tray")
+    ToggleSprintUI(), ToggleSprintUI(), ToggleLobbyUI(), ToggleLobbyUI()
+    ToggleUpdateUI(), ToggleUpdateUI(), TogglePickUI(), TogglePickUI(), ToggleEnabledUI(), ToggleEnabledUI()
+    RefreshUI()
+    CursorShowing(), InMatch(), Lum("123456"), Blend("000000", "FFFFFF", 0.5)
+    if (KeyProblem("edit", "WheelDown") = "" || KeyProblem("trigger", "WheelDown") != "")
+        throw Error("KeyProblem gave the wrong answer")
+    if (Sha256(A_ScriptFullPath) = "")
+        throw Error("Sha256 returned nothing")
+    CloseAll()
+    try logWin.Destroy()
+    FileAppend "SELFTEST PASS v" VERSION "`n", "*"
+    ExitApp 0
+}
+
+SelfTestFail(e, *) {
+    FileAppend "SELFTEST FAIL: " e.Message " (line " e.Line ")`n" e.Stack "`n", "*"
+    ExitApp 1
+}

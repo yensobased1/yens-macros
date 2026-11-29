@@ -2,6 +2,11 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.4.1 (29 Nov 2026)
+- 🐛 **Fixed:** *"This local variable has not been assigned"* error when the settings window opened (AutoHotkey treated two names as one)
+- 🐛 **Fixed:** the keys column could be placed wrong
+- 🧪 Every build now runs a **self-test** that opens every window in every theme, plus a name check, before anything is published
+
 ## v1.4.0 (29 Nov 2026)
 - ⬆️ **Auto update:** checks GitHub when it starts and updates itself, then shows *Updated to vX* in the tray
 - 🔒 Every new `.exe` is checked against its SHA-256 before it replaces anything

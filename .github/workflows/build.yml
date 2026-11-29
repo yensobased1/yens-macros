@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: ["yens_macros.ahk", "yens_macros.ico", ".github/workflows/build.yml"]
+    paths: ["yens_macros.ahk", "yens_macros.ico", "scripts/**", ".github/workflows/build.yml"]
   pull_request:
   release:
     types: [published]
@@ -33,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Static check (variable names: AutoHotkey ignores case)
+        shell: pwsh
+        run: python scripts/check_case.py $env:SCRIPT
+
       - name: Get AutoHotkey v2 and Ahk2Exe (portable zips from GitHub releases)
         shell: pwsh
         run: |
@@ -58,6 +62,14 @@ jobs:
           $out = & $env:AHK /ErrorStdOut /validate $env:SCRIPT 2>&1 | Out-String
           if ($LASTEXITCODE -ne 0) { Write-Host $out; throw "$env:SCRIPT has a syntax error (see above)" }
           Write-Host "$env:SCRIPT OK"
+
+      - name: Self-test (opens every window and theme, then exits)
+        timeout-minutes: 3     # an error box would wait forever
+        shell: pwsh
+        run: |
+          $out = & $env:AHK /ErrorStdOut $env:SCRIPT --selftest 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0 -or $out -notmatch "SELFTEST PASS") { throw "Self-test failed (see above)" }
 
       - name: Build the .exe with Ahk2Exe
         shell: pwsh
