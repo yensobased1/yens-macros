@@ -35,6 +35,11 @@
 ## ✨ Features
 - ✏️ **Drag edit:** hold **E** and the macro holds **H** (Select) too, so you drag across tiles. On release it lets go of Select first (confirms), then Edit
 - ⚡ **Two speeds:** Fast or Slow, or your own millisecond (ms) timing
+- 🔁 **Edit reset:** one key opens the edit, resets it and confirms (**Z** by default)
+- 👤 **Profiles:** keep different setups (Build, Zero build...) and switch with a hotkey
+- ⌨️ **Separate on/off keys** for each macro, on top of the master **F8**
+- ⚪ **Status dot:** optional corner light, white = active, grey = paused
+- 📦 **Import / export:** back up everything to a file, or share a profile as a one-line code
 - 🏃 **Sprint macro:** sprints right after you confirm an edit (**Left Shift** by default). **TAP** for Fortnite's Toggle Sprint, **HOLD** to keep sprinting while you hold forward
 - 🖱️ **Pickup:** scroll the wheel **down** (or hold any trigger you pick) and it presses **F** up to 300 times per second (60 by default)
 - 🎨 **Themes:** Black, White, Graphite or Custom, switched live, title bar included
@@ -116,6 +121,11 @@ Open **F9**, click **CHANGE** next to a key and press the key or mouse button yo
 | Pickup trigger | `WheelDown` | ✅ wheel = spam while scrolling, anything else = spam while held |
 | Sprint key | `LShift` | ✅ (not the wheel) |
 | Forward key | `W` | ✅ (not the wheel), used by HOLD sprint |
+| Edit reset | `Z` | ✅ |
+| Reset (in Fortnite) | `RButton` | ✅ (not the wheel), must match Fortnite's Reset Building Edit |
+| Drag / Pickup / Sprint / Edit reset on-off | none | ✅ optional, Backspace clears |
+| Next profile | none | ✅ optional |
+| Status dot on/off | none | ✅ optional |
 | Macro on/off | `F8` | ✅ |
 | Settings | `F9` | ✅ |
 | Quit | `F10` | ✅ |

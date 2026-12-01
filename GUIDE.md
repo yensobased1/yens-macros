@@ -16,6 +16,20 @@ Windows asks for administrator permission each start. Click **Yes**: Fortnite ig
 3. Press **F9** for settings.
 
 ## 3. Settings window (F9)
+The window has six tabs: **MACROS** (switches and timing), **KEYS** (macro keys), **HOTKEYS** (on/off keys), **PROFILES**, **LOOK** (theme and status dot) and **MORE** (lobby pause, start, updates, game program).
+
+### Profiles
+- **< >** switch profile. **SAVE AS NEW** copies the current window into a new profile with the name you type. **RENAME** and **DELETE** (click twice) work on the active one.
+- Each profile keeps its own keys, speeds and macro switches. Theme, on/off keys and updates are shared.
+- **EXPORT ALL TO FILE** saves every profile and setting (a backup). **IMPORT FROM FILE** loads one back (your old settings are kept as `dragedit.backup.ini`).
+- **COPY SHARE CODE** copies the current profile as one line of text. A friend copies it and presses **PASTE SHARE CODE**.
+
+### Edit reset
+Press **Z** (change it under KEYS): it opens the edit, presses Fortnite's **Reset Building Edit** (right click by default) and confirms. If it misses, raise *Delay between steps*.
+
+### Status dot
+Turn it on under **LOOK**. White = active, grey = paused (lobby or menu), dark = all macros off. It only shows while Fortnite is the active window, and needs windowed fullscreen.
+
 | Section | What it does |
 |---|---|
 | **Theme** | Black, White, Graphite, Custom. **MAKER** opens the theme maker |

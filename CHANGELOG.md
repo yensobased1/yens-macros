@@ -2,6 +2,14 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.5.0 (1 Dec 2026)
+- 👤 **Profiles:** save different setups (keys, speeds, macro switches) and switch with the arrows, or a **Next profile** hotkey
+- ⌨️ **Separate on/off keys** for drag edit, pickup, sprint, edit reset and the status dot (none set by default)
+- 🔁 **Edit reset:** one key opens the edit, presses Fortnite's Reset and confirms (**Z** by default)
+- ⚪ **Status dot:** a small click-through light in a corner, white = active, grey = paused, dark = off (off by default)
+- 📦 **Import and export:** back up every setting to a file, or share one profile as a code
+- 🗂️ Settings window now has tabs: Macros, Keys, Hotkeys, Profiles, Look, More
+
 ## v1.4.1 (29 Nov 2026)
 - 🐛 **Fixed:** *"This local variable has not been assigned"* error when the settings window opened (AutoHotkey treated two names as one)
 - 🐛 **Fixed:** the keys column could be placed wrong

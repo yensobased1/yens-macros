@@ -2,13 +2,20 @@
 #SingleInstance Force
 ;@Ahk2Exe-SetName Yen's Macros
 ;@Ahk2Exe-SetDescription Yen's Macros
-;@Ahk2Exe-SetVersion 1.4.1
+;@Ahk2Exe-SetVersion 1.5.0
 ;@Ahk2Exe-SetCopyright MIT License (c) 2026 yensobased1
-VERSION := "1.4.1"
+VERSION := "1.5.0"
 
 ; Update log (newest first). Shown by the UPDATE LOG button, and once after each update.
 UPDATE_LOG := [
-    ["1.4.1", "29 Nov 2026", [
+    ["1.5.0", "1 Dec 2026", [
+        "Profiles: save different setups and switch with the arrows or a hotkey"
+      , "Separate on/off keys for drag edit, pickup, sprint, edit reset and the status dot"
+      , "Edit reset: one key opens the edit, resets it and confirms (Z by default)"
+      , "Status dot: a small corner light, white = active, grey = paused (off by default)"
+      , "Import and export: back up all settings to a file, or share one profile as a code"
+      , "Settings window now has tabs, so it's smaller"]]
+  ,     ["1.4.1", "29 Nov 2026", [
         "Fixed: 'This local variable has not been assigned' error when the settings window opened"
       , "Fixed: the keys column could be placed wrong"
       , "Every build now opens every window and theme in a self-test before it's published"]]
@@ -57,26 +64,66 @@ if !A_IsAdmin && !SELFTEST {
 ;     drag across tiles. Letting go releases Select first (confirms) then Edit.
 ;  2) PICKUP: scroll the mouse wheel DOWN and it spams your Pick-up key
 ;     (F by default) for as long as you keep scrolling.
+;  3) SPRINT: sprints right after an edit is confirmed.
+;  4) EDIT RESET: one key opens the edit, resets it and confirms.
+;  Profiles keep different setups; the status dot shows if it's active.
 ;
 ;  Press the SETTINGS KEY (F9 by default) to open the settings window.
 ;  Everything is saved to dragedit.ini next to this script.
 ; =====================================================================
 
 ; ---- First-run defaults (after you press Save, dragedit.ini is used instead) ----
+; Profile settings: each profile keeps its own copy of these
+PROFILE_KEYS := ["editKey", "selectKey", "speed", "customDelay", "customGap", "dragOn"
+               , "pickEnabled", "pickKey", "pickCps", "pickTrigger"
+               , "sprintEnabled", "sprintKey", "sprintMode", "fwdKey"
+               , "resetOn", "resetTrigger", "resetKey", "resetDelay"]
 defaults := Map("gameExe", "FortniteClient-Win64-Shipping.exe"
               , "editKey", "e", "selectKey", "h"
               , "toggleKey", "F8", "settingsKey", "F9", "quitKey", "F10"
-              , "speed", "fast", "customDelay", 0, "customGap", 0, "enabled", 1
+              , "dragToggleKey", "", "pickToggleKey", "", "sprintToggleKey", "", "resetToggleKey", ""
+              , "profileKey", "", "dotKey", ""
+              , "speed", "fast", "customDelay", 0, "customGap", 0, "enabled", 1, "dragOn", 1
               , "pickEnabled", 1, "pickKey", "f", "pickCps", 60, "pickTrigger", "WheelDown"
               , "lobbyBlock", 1, "startMode", "tray"
               , "sprintEnabled", 1, "sprintKey", "LShift", "sprintMode", "tap", "fwdKey", "w"
-              , "autoUpdate", 1
+              , "resetOn", 1, "resetTrigger", "z", "resetKey", "RButton", "resetDelay", 30
+              , "dotEnabled", 0, "dotPos", "tr", "dotSize", 10
+              , "autoUpdate", 1, "profiles", "Default", "activeProfile", "Default"
               , "theme", "black", "themeBg", "101010", "themeText", "F5F5F5", "themeAccent", "BDBDBD")
 
 iniFile := A_ScriptDir "\dragedit.ini"
+IsProfileKey(k) {
+    for p in PROFILE_KEYS
+        if (p = k)
+            return true
+    return false
+}
+
+; Profiles: the list lives in [settings], each profile in its own [profile NAME] section
+profileList := []
+for p in StrSplit(IniRead(iniFile, "settings", "profiles", "Default"), "|")
+    if (Trim(p) != "")
+        profileList.Push(Trim(p))
+if !profileList.Length
+    profileList.Push("Default")
+activeProfile := IniRead(iniFile, "settings", "activeProfile", profileList[1])
+if !HasValue(profileList, activeProfile)
+    activeProfile := profileList[1]
+
+HasValue(arr, v) {
+    for x in arr
+        if (x = v)
+            return true
+    return false
+}
+
+; Profile values fall back to the old [settings] values, so older setups move into "Default"
 cfg := Map()
-for k, v in defaults
-    cfg[k] := IniRead(iniFile, "settings", k, v)
+for k, v in defaults {
+    old := IniRead(iniFile, "settings", k, v)
+    cfg[k] := IsProfileKey(k) ? IniRead(iniFile, "profile " activeProfile, k, old) : old
+}
 
 gameExe     := cfg["gameExe"]
 editKey     := cfg["editKey"]
@@ -86,6 +133,7 @@ settingsKey := cfg["settingsKey"]
 quitKey     := cfg["quitKey"]
 speed       := StrLower(cfg["speed"])
 enabled     := (cfg["enabled"] = 1)
+dragOn      := (cfg["dragOn"] = 1)
 customDelay := 0
 customGap   := 0
 try customDelay := Integer(cfg["customDelay"])
@@ -102,6 +150,20 @@ sprintMode    := (StrLower(cfg["sprintMode"]) = "hold") ? "hold" : "tap"
 fwdKey        := cfg["fwdKey"]
 sprintHeld    := false
 autoUpdate    := (cfg["autoUpdate"] = 1)
+
+; Edit reset: one key opens the edit, presses Fortnite's Reset, and confirms
+resetOn      := (cfg["resetOn"] = 1)
+resetTrigger := cfg["resetTrigger"]
+resetKey     := cfg["resetKey"]
+resetDelay   := 30
+try resetDelay := Max(5, Min(500, Integer(cfg["resetDelay"])))
+resetRunning := false
+
+; Status dot (small corner light: white = active, grey = paused, dark = off)
+dotEnabled := (cfg["dotEnabled"] = 1)
+dotPos     := RegExMatch(cfg["dotPos"], "i)^(tl|tr|bl|br)$") ? StrLower(cfg["dotPos"]) : "tr"
+dotSize    := 10
+try dotSize := Max(6, Min(40, Integer(cfg["dotSize"])))
 
 ; Auto update: GitHub Actions publishes these files on main after every build
 REPO_RAW    := "https://raw.githubusercontent.com/yensobased1/yens-macros/main/"
@@ -147,27 +209,37 @@ CursorShowing() {
 InMatch() => !lobbyBlock || !CursorShowing()
 
 InGame(*) => enabled && WinActive("ahk_exe " gameExe) && InMatch()
-
-HotIf InGame
-Hotkey "*$" editKey, EditDown
-Hotkey "*$" editKey " up", EditUp
-HotIf
-PickActive(*) => enabled && pickEnabled && WinActive("ahk_exe " gameExe) && InMatch()
+DragActive(*) => dragOn && InGame()
+PickActive(*) => pickEnabled && InGame()
+ResetActive(*) => resetOn && InGame()
 IsWheel(k) => RegExMatch(k, "i)^Wheel(Up|Down|Left|Right)$")
-HotIf PickActive
-try {
-    if IsWheel(pickTrigger)
-        Hotkey "*" pickTrigger, OnScrollDown, "T2"    ; wheel: spams while you keep scrolling
-    else
-        Hotkey "*$" pickTrigger, OnPickHold, "T2"     ; any other key: spams while you hold it
-} catch {
-    MsgBox "The pickup trigger '" pickTrigger "' isn't a key AutoHotkey knows. Pick another one in the settings (F9).", "Yen's Macros", 0x30
+
+; Registers a hotkey, and warns (once) instead of crashing if the key name is bad
+TryHotkey(keyName, fn, opts := "") {
+    if (keyName = "")
+        return
+    try Hotkey keyName, fn, opts
+    catch
+        MsgBox "'" keyName "' isn't a key AutoHotkey knows. Pick another one in the settings (" settingsKey ").", "Yen's Macros", 0x30
 }
+
+HotIf DragActive
+TryHotkey("*$" editKey, EditDown)
+TryHotkey("*$" editKey " up", EditUp)
+HotIf PickActive
+TryHotkey((IsWheel(pickTrigger) ? "*" : "*$") pickTrigger, IsWheel(pickTrigger) ? OnScrollDown : OnPickHold, "T2")
+HotIf ResetActive
+TryHotkey((IsWheel(resetTrigger) ? "*" : "*$") resetTrigger, EditReset)
 HotIf
-Hotkey quitKey, (*) => ExitApp()
-if (toggleKey != "")
-    Hotkey toggleKey, ToggleMacro
-Hotkey settingsKey, ToggleSettings
+TryHotkey(quitKey, (*) => ExitApp())
+TryHotkey(toggleKey, ToggleMacro)
+TryHotkey(settingsKey, ToggleSettings)
+TryHotkey(cfg["dragToggleKey"], (*) => FlipMacro("drag"))
+TryHotkey(cfg["pickToggleKey"], (*) => FlipMacro("pick"))
+TryHotkey(cfg["sprintToggleKey"], (*) => FlipMacro("sprint"))
+TryHotkey(cfg["resetToggleKey"], (*) => FlipMacro("reset"))
+TryHotkey(cfg["profileKey"], (*) => SwitchProfile(1))
+TryHotkey(cfg["dotKey"], (*) => FlipMacro("dot"))
 
 OnExit(CleanUp)
 SetTimer Watchdog, 40
@@ -251,11 +323,14 @@ Watchdog() {
     if editHeld && (!WinActive("ahk_exe " gameExe) || !GetKeyState(editKey, "P"))
         ReleaseAll()
     ; Tray tooltip shows what the macros are doing right now
-    tip := "Yen's Macros v" VERSION "`n"
+    UpdateDot()
+    tip := "Yen's Macros v" VERSION "  (" activeProfile ")`n"
         . (!enabled ? "Off (press " toggleKey ")"
         : !WinActive("ahk_exe " gameExe) ? "Waiting for Fortnite"
         : !InMatch() ? "Paused: lobby / menu"
-        : "Active")
+        : "Active") "`n"
+        . "Drag " (dragOn ? "on" : "off") ", pickup " (pickEnabled ? "on" : "off")
+        . ", sprint " (sprintEnabled ? "on" : "off") ", reset " (resetOn ? "on" : "off")
     if (tip != lastTip) {
         A_IconTip := tip
         lastTip := tip
@@ -301,6 +376,118 @@ OnPickHold(*) {
     }
 }
 
+; ---- Edit reset: open the edit, press Fortnite's Reset, confirm ----
+EditReset(*) {
+    global resetRunning
+    if resetRunning
+        return
+    resetRunning := true
+    try {
+        ReleaseAll()
+        StopSprint()
+        Tap(editKey)
+        Sleep resetDelay
+        Tap(resetKey)
+        Sleep resetDelay
+        Tap(editKey)
+    } finally {
+        resetRunning := false
+    }
+}
+
+Tap(k) {
+    Send "{" k " down}"
+    Sleep 15
+    Send "{" k " up}"
+}
+
+; ---- Separate on/off keys for each macro (not saved: back to normal on restart) ----
+FlipMacro(which) {
+    global dragOn, pickEnabled, sprintEnabled, resetOn, dotEnabled
+    switch which {
+        case "drag":
+            dragOn := !dragOn
+            if !dragOn
+                ReleaseAll()
+            Flash("Drag edit " (dragOn ? "ON" : "OFF"))
+        case "pick":
+            pickEnabled := !pickEnabled
+            Flash("Pickup " (pickEnabled ? "ON" : "OFF"))
+        case "sprint":
+            sprintEnabled := !sprintEnabled
+            if !sprintEnabled
+                StopSprint()
+            Flash("Sprint " (sprintEnabled ? "ON" : "OFF"))
+        case "reset":
+            resetOn := !resetOn
+            Flash("Edit reset " (resetOn ? "ON" : "OFF"))
+        case "dot":
+            dotEnabled := !dotEnabled
+            UpdateDot(true)
+            Flash("Status dot " (dotEnabled ? "ON" : "OFF"))
+    }
+}
+
+; Small message at the top of the screen for a moment
+Flash(msg) {
+    ToolTip msg, A_ScreenWidth // 2 - 60, 40, 19
+    SetTimer () => ToolTip(, , , 19), -1100
+}
+
+; ---- Profiles: switch to the next / previous profile (restarts to load it) ----
+SwitchProfile(dir, reopen := false) {
+    i := 1
+    for idx, p in profileList
+        if (p = activeProfile)
+            i := idx
+    i := Mod(i - 1 + dir + profileList.Length, profileList.Length) + 1
+    ActivateProfile(profileList[i], reopen)
+}
+
+ActivateProfile(name, reopen) {
+    try {
+        IniWrite name, iniFile, "settings", "activeProfile"
+        IniWrite name, iniFile, "settings", "justSwitched"
+        if reopen
+            IniWrite 1, iniFile, "settings", "reopenSettings"
+    }
+    if !SELFTEST
+        Reload
+}
+
+; ---- Status dot ----
+dotGui := ""
+dotState := ""
+
+UpdateDot(redraw := false) {
+    global dotGui, dotState
+    st := !dotEnabled ? "hidden"
+        : !WinActive("ahk_exe " gameExe) ? "hidden"
+        : !enabled ? "off"
+        : !InMatch() ? "paused"
+        : "active"
+    if (st = dotState && !redraw)
+        return
+    dotState := st
+    if (st = "hidden") {
+        if IsObject(dotGui)
+            dotGui.Hide()
+        return
+    }
+    if !IsObject(dotGui) {
+        dotGui := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x80020 +E0x08000000")   ; click-through, never takes focus
+        dotGui.MarginX := 0
+        dotGui.MarginY := 0
+    }
+    dotGui.BackColor := (st = "active") ? "FFFFFF" : (st = "paused") ? "7A7A7A" : "2A2A2A"
+    m := 12
+    px := InStr(dotPos, "l") ? m : A_ScreenWidth - dotSize - m
+    py := InStr(dotPos, "t") ? m : A_ScreenHeight - dotSize - m
+    dotGui.Show("NA x" px " y" py " w" dotSize " h" dotSize)
+    try WinSetTransparent 255, dotGui.Hwnd
+    try WinSetRegion "0-0 w" dotSize " h" dotSize " E", dotGui.Hwnd
+}
+
 ToggleMacro(*) {
     global enabled
     enabled := !enabled
@@ -308,6 +495,7 @@ ToggleMacro(*) {
         ReleaseAll()
         StopSprint()
     }
+    Flash("All macros " (enabled ? "ON" : "OFF"))
 }
 
 CleanUp(*) {
@@ -355,43 +543,92 @@ if !(curTheme = "white" || curTheme = "graphite" || curTheme = "custom")
 TH := ThemeColors(curTheme)
 
 ; ---------------------------------------------------------------------
-;  Settings window
+;  Settings window (tabs: MACROS, KEYS, HOTKEYS, PROFILES, LOOK, MORE)
 ; ---------------------------------------------------------------------
 sg := ""               ; the settings window (built the first time it opens)
 tm := ""               ; the theme maker window
 tmCtl := Map()
 ui := Map()            ; values being edited in the window
 ctl := Map()           ; controls we need to update
-speedPills := Map()
-themePills := Map()
-enabledPill := ""
-pickPill := ""
-lobbyPill := ""
-startPills := Map()
-sprintPills := Map()
-sprintPill := ""
-updatePill := ""
-WIN_H := 712
+pills := Map()         ; on/off switches by name
+groups := Map()        ; pill groups (speed, sprint mode, theme, start, dot position)
+pages := Map()         ; controls on each tab
+allPills := []
+tabPills := Map()
+curPage := IniRead(iniFile, "settings", "lastPage", "macros")
+buildPage := ""
+WIN_W := 520
+WIN_H := 668
+delArmed := false
+
+; [ui name, label, ini key, tab, can be empty]
+KEYDEFS := [["edit", "Edit", "editKey", "keys", 0], ["select", "Select tile", "selectKey", "keys", 0]
+          , ["pick", "Pick-up", "pickKey", "keys", 0], ["trigger", "Pickup trigger", "pickTrigger", "keys", 0]
+          , ["sprint", "Sprint", "sprintKey", "keys", 0], ["forward", "Forward", "fwdKey", "keys", 0]
+          , ["reset", "Edit reset", "resetTrigger", "keys", 0], ["resetkey", "Reset (in Fortnite)", "resetKey", "keys", 0]
+          , ["toggle", "All macros on/off", "toggleKey", "hotkeys", 0], ["dragT", "Drag edit on/off", "dragToggleKey", "hotkeys", 1]
+          , ["pickT", "Pickup on/off", "pickToggleKey", "hotkeys", 1], ["sprintT", "Sprint on/off", "sprintToggleKey", "hotkeys", 1]
+          , ["resetT", "Edit reset on/off", "resetToggleKey", "hotkeys", 1], ["profile", "Next profile", "profileKey", "hotkeys", 1]
+          , ["dot", "Status dot on/off", "dotKey", "hotkeys", 1], ["settings", "Settings window", "settingsKey", "hotkeys", 0]
+          , ["quit", "Quit", "quitKey", "hotkeys", 0]]
+; text boxes: [ui name, ini key, default]
+EDITS := [["delay", "customDelay", 0], ["gap", "customGap", 0], ["cps", "pickCps", 60], ["resetDelay", "resetDelay", 30]
+        , ["dotSize", "dotSize", 10], ["gameExe", "gameExe", ""]]
 
 ToggleSettings(*) {
-    global sg
+    global sg, curPage
     if !IsObject(sg)
         BuildSettings()
     if DllCall("IsWindowVisible", "Ptr", sg.Hwnd) {
-        sg.Hide()
-        if IsObject(tm)
-            tm.Hide()
+        CloseAll()
         return
     }
+    if !pages.Has(curPage)
+        curPage := "macros"
     ReleaseAll()
     LoadUI()
     RefreshUI()
-    sg.Show("w880 h" WIN_H)
+    ShowPage(curPage)
+    sg.Show("w" WIN_W " h" WIN_H)
+}
+
+; Adds a control to the window and to the tab being built
+Add(kind, opts, text := "") {
+    c := sg.Add(kind, opts, text)
+    if (buildPage != "")
+        pages[buildPage].Push(c)
+    return c
+}
+
+Btn(x, y, w, h, text, handler, font := "s9 bold") {
+    b := Add("Text", "x" x " y" y " w" w " h" h " +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], text)
+    b.SetFont(font, "Segoe UI")
+    b.OnEvent("Click", handler)
+    return b
+}
+
+Field(name, x, y, w, opts := "Number Limit4 Center") {
+    ctl[name] := Add("Edit", "x" x " y" y " w" w " h28 " opts " Background" TH["field"] " c" TH["text"] " -E0x200", "")
+    return ctl[name]
+}
+
+OnOff(name, y) {
+    pills[name] := MakePill(420, y - 1, 76, 30, "ON", "OFF", FlipUI.Bind(name))
+}
+
+Choice(group, options, y, w := 82) {
+    groups[group] := Map()
+    x := 496 - options.Length * w - (options.Length - 1) * 8
+    for o in options {
+        groups[group][o[1]] := MakePill(x, y - 1, w, 30, o[2], o[2], PickUI.Bind(group, o[1]), "s9 bold")
+        x += w + 8
+    }
 }
 
 BuildSettings() {
-    global sg, ctl, speedPills, themePills, startPills, sprintPills, enabledPill, pickPill, lobbyPill, sprintPill, updatePill
-    sg := Gui("+AlwaysOnTop -MaximizeBox -Resize", "Yen's Macros")
+    global sg, ctl, pills, groups, pages, allPills, tabPills, buildPage
+    ctl := Map(), pills := Map(), groups := Map(), pages := Map(), allPills := [], tabPills := Map()
+    sg := Gui("+AlwaysOnTop -MaximizeBox -Resize +OwnDialogs", "Yen's Macros")
     sg.BackColor := TH["bg"]
     sg.MarginX := 0
     sg.MarginY := 0
@@ -399,240 +636,229 @@ BuildSettings() {
     sg.OnEvent("Close", (*) => CloseAll())
     sg.OnEvent("Escape", (*) => CloseAll())
     TitleBarTheme(sg.Hwnd)
-    L := 24, R := 464                          ; left and right column
 
-    ; Title
-    t := sg.Add("Text", "x24 y16 w500 h30 c" TH["text"], "YEN'S MACROS")
+    ; ---- Header and tabs (always visible) ----
+    buildPage := ""
+    t := Add("Text", "x24 y16 w340 h30 c" TH["text"], "YEN'S MACROS")
     t.SetFont("s18 bold", "Segoe UI")
-    t := sg.Add("Text", "x24 y48 w700 h18 c" TH["muted"], "v" VERSION "  |  drag edit + pickup + sprint  |  saved when you press Save")
-    t.SetFont("s9", "Segoe UI")
-    lg := sg.Add("Text", "x756 y18 w100 h26 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "UPDATE LOG")
-    lg.SetFont("s8 bold", "Segoe UI")
-    lg.OnEvent("Click", ShowUpdateLog)
-    sg.Add("Text", "x24 y72 w832 h1 Background" TH["line"], "")
+    ctl["sub"] := Add("Text", "x24 y48 w360 h18 c" TH["muted"], "")
+    ctl["sub"].SetFont("s9", "Segoe UI")
+    Btn(396, 18, 100, 26, "UPDATE LOG", ShowUpdateLog, "s8 bold")
+    tabs := [["macros", "MACROS"], ["keys", "KEYS"], ["hotkeys", "HOTKEYS"], ["profiles", "PROFILES"], ["look", "LOOK"], ["more", "MORE"]]
+    x := 24
+    for tb in tabs {
+        pages[tb[1]] := []
+        tabPills[tb[1]] := MakePill(x, 80, 74, 30, tb[2], tb[2], ShowPage.Bind(tb[1]), "s8 bold")
+        x += 80
+    }
+    Add("Text", "x24 y120 w472 h1 Background" TH["line"], "")
 
-    ; ================= LEFT COLUMN =================
-    ; Theme
-    SectionLabel("THEME", 84, L)
-    tn := ["black", "white", "graphite", "custom"]
-    tl := ["BLACK", "WHITE", "GRAPHITE", "CUSTOM"]
-    for i, n in tn
-        themePills[n] := MakePill(L + (i - 1) * 78, 106, 72, 30, tl[i], tl[i], TH["accent"], TH["accentText"], TH["button"], TH["dim"], ApplyTheme.Bind(n), "s8 bold")
-    mk := sg.Add("Text", "x" (L + 312) " y106 w80 h30 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "MAKER")
-    mk.SetFont("s8 bold", "Segoe UI")
-    mk.OnEvent("Click", OpenThemeMaker)
+    ; ---- MACROS ----
+    buildPage := "macros"
+    SectionLabel("DRAG EDIT", 134)
+    Row("Drag edit", 156), OnOff("drag", 156)
+    Row("Speed", 192), Choice("speed", [["fast", "FAST"], ["slow", "SLOW"]], 192)
+    Row("Custom delay / gap (ms, 0 = speed)", 228)
+    Field("delay", 352, 228, 68), Field("gap", 428, 228, 68)
+    SectionLabel("PICKUP", 272)
+    Row("Pickup", 294), OnOff("pick", 294)
+    Row("Presses per second", 330), Field("cps", 396, 330, 100, "Number Limit3 Center")
+    SectionLabel("SPRINT AFTER EDIT", 374)
+    Row("Sprint after edit", 396), OnOff("sprint", 396)
+    Row("Sprint mode", 432), Choice("sprintMode", [["tap", "TAP"], ["hold", "HOLD"]], 432)
+    SectionLabel("EDIT RESET  (edit, reset, confirm on one key)", 476)
+    Row("Edit reset", 498), OnOff("reset", 498)
+    Row("Delay between steps (ms)", 534), Field("resetDelay", 396, 534, 100, "Number Limit3 Center")
 
-    ; Macro
-    SectionLabel("MACRO", 150, L)
-    Row("Enabled", 172, L)
-    enabledPill := MakePill(L + 316, 171, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleEnabledUI)
-    Row("Off in lobby / menus", 208, L)
-    lobbyPill := MakePill(L + 316, 207, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleLobbyUI)
-    Row("Open on start", 244, L)
-    startPills["tray"]   := MakePill(L + 220, 243, 82, 30, "TRAY", "TRAY", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickStart.Bind("tray"), "s9 bold")
-    startPills["window"] := MakePill(L + 310, 243, 82, 30, "WINDOW", "WINDOW", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickStart.Bind("window"), "s9 bold")
-
-    ; Speed
-    SectionLabel("DRAG EDIT SPEED", 286, L)
-    speedPills["fast"] := MakePill(L, 308, 192, 34, "FAST", "FAST", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSpeed.Bind("fast"))
-    speedPills["slow"] := MakePill(L + 200, 308, 192, 34, "SLOW", "SLOW", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSpeed.Bind("slow"))
-    ctl["speedInfo"] := sg.Add("Text", "x" L " y348 w392 h18 c" TH["muted"], "")
-    ctl["speedInfo"].SetFont("s9", "Segoe UI")
-
-    ; Custom timing
-    SectionLabel("CUSTOM TIMING  (0 = use the speed above)", 378, L)
-    t := sg.Add("Text", "x" L " y402 w190 h18 c" TH["dim"], "Edit to Select delay (ms)")
-    t.SetFont("s9", "Segoe UI")
-    t := sg.Add("Text", "x" (L + 202) " y402 w190 h18 c" TH["dim"], "Select to Edit gap (ms)")
-    t.SetFont("s9", "Segoe UI")
-    ctl["delay"] := sg.Add("Edit", "x" L " y424 w190 h28 Number Limit4 Center Background" TH["field"] " c" TH["text"] " -E0x200", "0")
-    ctl["gap"]   := sg.Add("Edit", "x" (L + 202) " y424 w190 h28 Number Limit4 Center Background" TH["field"] " c" TH["text"] " -E0x200", "0")
-
-    ; Pickup
-    SectionLabel("PICKUP MACRO", 464, L)
-    Row("Pickup enabled", 486, L)
-    pickPill := MakePill(L + 316, 485, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], TogglePickUI)
-    Row("Presses per second", 522, L)
-    ctl["cps"] := sg.Add("Edit", "x" (L + 292) " y522 w100 h28 Number Limit3 Center Background" TH["field"] " c" TH["text"] " -E0x200", "60")
-
-    ; Sprint
-    SectionLabel("SPRINT MACRO  (sprints after an edit)", 564, L)
-    Row("Sprint after edit", 586, L)
-    sprintPill := MakePill(L + 316, 585, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleSprintUI)
-    Row("Sprint mode", 622, L)
-    sprintPills["tap"]  := MakePill(L + 220, 621, 82, 30, "TAP", "TAP", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSprintMode.Bind("tap"), "s9 bold")
-    sprintPills["hold"] := MakePill(L + 310, 621, 82, 30, "HOLD", "HOLD", TH["accent"], TH["accentText"], TH["button"], TH["dim"], PickSprintMode.Bind("hold"), "s9 bold")
-    ctl["sprintInfo"] := sg.Add("Text", "x" L " y658 w392 h34 c" TH["muted"], "")
-    ctl["sprintInfo"].SetFont("s9", "Segoe UI")
-
-    ; ================= RIGHT COLUMN =================
-    SectionLabel("KEYS  (click CHANGE, then press a key or mouse button)", 84, R)
-    rows := [["edit", "Edit key"], ["select", "Select key"], ["pick", "Pick-up key"], ["trigger", "Pickup trigger"]
-           , ["sprint", "Sprint key"], ["forward", "Forward key"], ["toggle", "Macro on/off key"]
-           , ["settings", "Settings key"], ["quit", "Quit key"]]
-    y := 106
-    for kr in rows {
-        t := sg.Add("Text", "x" R " y" y " w150 h30 +0x200 c" TH["text"], kr[2])
-        t.SetFont("s10", "Segoe UI")
-        ctl["key_" kr[1]] := sg.Add("Text", "x" (R + 156) " y" y " w120 h30 +0x200 Center Background" TH["field"] " c" TH["text"], "")
-        ctl["key_" kr[1]].SetFont("s10 bold", "Segoe UI")
-        b := sg.Add("Text", "x" (R + 284) " y" y " w108 h30 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CHANGE")
-        b.SetFont("s9 bold", "Segoe UI")
-        b.OnEvent("Click", CaptureKey.Bind(kr[1]))
-        y += 36
+    ; ---- KEYS and HOTKEYS ----
+    for pg in ["keys", "hotkeys"] {
+        buildPage := pg
+        SectionLabel(pg = "keys" ? "MACRO KEYS  (click CHANGE, then press a key or mouse button)"
+                                 : "ON / OFF KEYS  (Backspace while changing = no key)", 134)
+        y := 156
+        for kd in KEYDEFS {
+            if (kd[4] != pg)
+                continue
+            t := Add("Text", "x24 y" y " w170 h30 +0x200 c" TH["text"], kd[2])
+            t.SetFont("s10", "Segoe UI")
+            ctl["key_" kd[1]] := Add("Text", "x200 y" y " w170 h30 +0x200 Center Background" TH["field"] " c" TH["text"], "")
+            ctl["key_" kd[1]].SetFont("s10 bold", "Segoe UI")
+            Btn(378, y, 118, 30, "CHANGE", CaptureKey.Bind(kd[1]))
+            y += 36
+        }
+        if (pg = "keys") {
+            t := Add("Text", "x24 y" (y + 8) " w472 h40 c" TH["muted"], "Reset (in Fortnite) must match Fortnite's Reset Building Edit bind (right click by default).")
+            t.SetFont("s9", "Segoe UI")
+        } else {
+            t := Add("Text", "x24 y" (y + 8) " w472 h40 c" TH["muted"], "On/off keys work right away and reset when Yen's Macros restarts. Use the switches on MACROS to change the saved setting.")
+            t.SetFont("s9", "Segoe UI")
+        }
     }
 
-    ; Game
-    SectionLabel("GAME PROGRAM", 444, R)
-    ctl["gameExe"] := sg.Add("Edit", "x" R " y466 w392 h28 Background" TH["field"] " c" TH["text"] " -E0x200", "")
+    ; ---- PROFILES ----
+    buildPage := "profiles"
+    SectionLabel("PROFILE", 134)
+    Row("Active profile", 156)
+    Btn(232, 156, 34, 30, "<", (*) => SwitchProfile(-1, true), "s11 bold")
+    ctl["profName"] := Add("Text", "x272 y156 w184 h30 +0x200 Center Background" TH["field"] " c" TH["text"], "")
+    ctl["profName"].SetFont("s10 bold", "Segoe UI")
+    Btn(462, 156, 34, 30, ">", (*) => SwitchProfile(1, true), "s11 bold")
+    Row("New name", 196), Field("newName", 232, 196, 264, "Limit20")
+    Btn(24, 236, 152, 30, "SAVE AS NEW", (*) => SaveAsNew())
+    Btn(184, 236, 152, 30, "RENAME", (*) => RenameProfile())
+    ctl["delBtn"] := Btn(344, 236, 152, 30, "DELETE", (*) => DeleteProfile())
+    t := Add("Text", "x24 y280 w472 h40 c" TH["muted"], "Each profile keeps its own keys, speeds and macro switches. Theme, on/off keys and updates are shared. Switching keeps unsaved changes out, so press Save first.")
+    t.SetFont("s9", "Segoe UI")
+    SectionLabel("IMPORT AND EXPORT", 336)
+    Btn(24, 358, 232, 30, "EXPORT ALL TO FILE", (*) => ExportFile())
+    Btn(264, 358, 232, 30, "IMPORT FROM FILE", (*) => ImportFile())
+    Btn(24, 396, 232, 30, "COPY SHARE CODE", (*) => CopyShareCode())
+    Btn(264, 396, 232, 30, "PASTE SHARE CODE", (*) => PasteShareCode())
+    t := Add("Text", "x24 y436 w472 h56 c" TH["muted"], "A file holds every profile and setting (good for backups). A share code holds just this profile: send it to a friend, they copy it and press PASTE SHARE CODE.")
+    t.SetFont("s9", "Segoe UI")
 
-    ; Updates
-    SectionLabel("UPDATES", 512, R)
-    Row("Auto update on start", 534, R)
-    updatePill := MakePill(R + 316, 533, 76, 30, "ON", "OFF", TH["accent"], TH["accentText"], TH["button"], TH["dim"], ToggleUpdateUI)
-    cn := sg.Add("Text", "x" R " y570 w120 h28 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CHECK NOW")
-    cn.SetFont("s9 bold", "Segoe UI")
-    cn.OnEvent("Click", (*) => CheckForUpdate(true))
-    ctl["updInfo"] := sg.Add("Text", "x" (R + 130) " y570 w262 h28 +0x200 c" TH["muted"], "You're on v" VERSION)
+    ; ---- LOOK ----
+    buildPage := "look"
+    SectionLabel("THEME", 134)
+    tn := [["black", "BLACK"], ["white", "WHITE"], ["graphite", "GRAPHITE"], ["custom", "CUSTOM"]]
+    groups["theme"] := Map()
+    for i, o in tn
+        groups["theme"][o[1]] := MakePill(24 + (i - 1) * 80, 156, 74, 30, o[2], o[2], ApplyTheme.Bind(o[1]), "s8 bold")
+    Btn(344, 156, 152, 30, "THEME MAKER", OpenThemeMaker, "s8 bold")
+    SectionLabel("STATUS DOT  (white = active, grey = paused, dark = off)", 204)
+    Row("Status dot", 226), OnOff("dot", 226)
+    Row("Corner", 262), Choice("dotPos", [["tl", "TOP L"], ["tr", "TOP R"], ["bl", "BOT L"], ["br", "BOT R"]], 262, 60)
+    Row("Size (px)", 298), Field("dotSize", 396, 298, 100, "Number Limit2 Center")
+    t := Add("Text", "x24 y338 w472 h40 c" TH["muted"], "The dot only shows while Fortnite is the active window. It can't draw over exclusive fullscreen: use windowed fullscreen.")
+    t.SetFont("s9", "Segoe UI")
+
+    ; ---- MORE ----
+    buildPage := "more"
+    SectionLabel("GENERAL", 134)
+    Row("All macros", 156), OnOff("enabled", 156)
+    Row("Off in lobby / menus", 192), OnOff("lobby", 192)
+    Row("Open on start", 228), Choice("start", [["tray", "TRAY"], ["window", "WINDOW"]], 228)
+    SectionLabel("UPDATES", 272)
+    Row("Auto update on start", 294), OnOff("update", 294)
+    Btn(24, 330, 130, 30, "CHECK NOW", (*) => CheckForUpdate(true))
+    ctl["updInfo"] := Add("Text", "x164 y330 w332 h30 +0x200 c" TH["muted"], "You're on v" VERSION)
     ctl["updInfo"].SetFont("s9", "Segoe UI")
+    SectionLabel("GAME PROGRAM", 374)
+    Field("gameExe", 24, 396, 472, "")
 
-    ; Buttons
-    save := sg.Add("Text", "x" R " y616 w250 h38 +0x200 +0x100 Center Background" TH["accent"] " c" TH["accentText"], "SAVE AND APPLY")
+    ; ---- Buttons (always visible) ----
+    buildPage := ""
+    save := Add("Text", "x24 y596 w300 h38 +0x200 +0x100 Center Background" TH["accent"] " c" TH["accentText"], "SAVE AND APPLY")
     save.SetFont("s11 bold", "Segoe UI")
-    save.OnEvent("Click", SaveSettings)
-    close := sg.Add("Text", "x" (R + 258) " y616 w134 h38 +0x200 +0x100 Center Background" TH["button"] " c" TH["dim"], "CLOSE")
-    close.SetFont("s11 bold", "Segoe UI")
-    close.OnEvent("Click", (*) => CloseAll())
-
-    ctl["status"] := sg.Add("Text", "x" R " y662 w392 h0 cE5484D", "")
+    save.OnEvent("Click", (*) => SaveSettings())
+    Btn(332, 596, 164, 38, "CLOSE", (*) => CloseAll(), "s11 bold")
+    ctl["status"] := Add("Text", "x24 y640 w472 h0 cE5484D", "")
 }
 
-Row(text, y, x) {
-    t := sg.Add("Text", "x" x " y" y " w260 h28 +0x200 c" TH["text"], text)
+Row(text, y, x := 24) {
+    t := Add("Text", "x" x " y" y " w300 h28 +0x200 c" TH["text"], text)
     t.SetFont("s11", "Segoe UI")
 }
 
+SectionLabel(text, y, x := 24) {
+    t := Add("Text", "x" x " y" y " w472 h18 c" TH["muted"], text)
+    t.SetFont("s8 bold", "Segoe UI")
+}
+
 CloseAll() {
-    global sg, tm
-    sg.Hide()
+    try sg.Hide()
     if IsObject(tm)
         tm.Hide()
 }
 
-SectionLabel(text, y, x := 24) {
-    t := sg.Add("Text", "x" x " y" y " w392 h18 c" TH["muted"], text)
-    t.SetFont("s8 bold", "Segoe UI")
-}
-
-; A button that shows one of two looks (on/off) by showing one of two stacked labels
-MakePill(x, y, w, h, textOn, textOff, onBg, onFg, offBg, offFg, handler, font := "s10 bold") {
+; A button with two looks (on/off): two stacked labels, one shown at a time
+MakePill(x, y, w, h, textOn, textOff, handler, font := "s10 bold") {
     opts := " +0x200 +0x100 Center"
-    on  := sg.Add("Text", "x" x " y" y " w" w " h" h opts " Background" onBg " c" onFg, textOn)
-    off := sg.Add("Text", "x" x " y" y " w" w " h" h opts " Background" offBg " c" offFg, textOff)
+    on  := Add("Text", "x" x " y" y " w" w " h" h opts " Background" TH["accent"] " c" TH["accentText"], textOn)
+    off := Add("Text", "x" x " y" y " w" w " h" h opts " Background" TH["button"] " c" TH["dim"], textOff)
     on.SetFont(font, "Segoe UI")
     off.SetFont(font, "Segoe UI")
     on.OnEvent("Click", handler)
     off.OnEvent("Click", handler)
-    return Map("on", on, "off", off)
+    pill := Map("on", on, "off", off, "page", buildPage, "isOn", false)
+    allPills.Push(pill)
+    return pill
 }
 
 SetPill(pill, isOn) {
-    pill["on"].Visible := isOn
-    pill["off"].Visible := !isOn
+    pill["isOn"] := isOn
+    vis := (pill["page"] = "" || pill["page"] = curPage)
+    pill["on"].Visible := vis && isOn
+    pill["off"].Visible := vis && !isOn
 }
 
-; Copies the live settings into the window's working values
+ShowPage(name, *) {
+    global curPage
+    curPage := name
+    for pg, list in pages
+        for c in list
+            c.Visible := (pg = name)
+    for p in allPills
+        SetPill(p, p["isOn"])
+    for n, p in tabPills
+        SetPill(p, n = name)
+}
+
+; Copies the saved settings into the window's working values
 LoadUI() {
     global ui
-    ui := Map("enabled", enabled, "pick", pickEnabled, "speed", speed, "lobby", lobbyBlock, "start", startMode, "sprint", sprintEnabled, "sprintMode", sprintMode, "update", autoUpdate
-            , "keys", Map("edit", editKey, "select", selectKey, "toggle", toggleKey
-                        , "settings", settingsKey, "quit", quitKey, "pick", pickKey, "trigger", pickTrigger, "sprint", sprintKey, "forward", fwdKey))
+    ui := Map("enabled", enabled, "drag", cfg["dragOn"] = 1, "pick", cfg["pickEnabled"] = 1
+            , "sprint", cfg["sprintEnabled"] = 1, "reset", cfg["resetOn"] = 1, "dot", cfg["dotEnabled"] = 1
+            , "lobby", lobbyBlock, "update", autoUpdate
+            , "speed", speed, "sprintMode", sprintMode, "start", startMode, "dotPos", dotPos, "keys", Map())
+    for kd in KEYDEFS
+        ui["keys"][kd[1]] := cfg[kd[3]]
 }
 
 RefreshUI() {
-    SetPill(enabledPill, ui["enabled"])
-    SetPill(pickPill, ui["pick"])
-    SetPill(lobbyPill, ui["lobby"])
-    for n, pill in startPills
-        SetPill(pill, ui["start"] = n)
-    SetPill(sprintPill, ui["sprint"])
-    SetPill(updatePill, ui["update"])
-    RefreshSprintMode()
-    ctl["cps"].Value := pickCps
-    for n, pill in themePills
-        SetPill(pill, curTheme = n)
-    for n, pill in speedPills
-        SetPill(pill, ui["speed"] = n)
-    s := speedTable[ui["speed"]]
-    ctl["speedInfo"].Value := "Edit to Select " s["delay"] " ms   |   Select to Edit " s["gap"] " ms"
-    ctl["delay"].Value := customDelay
-    ctl["gap"].Value := customGap
-    for k, v in ui["keys"]
-        ctl["key_" k].Value := v
-    ctl["gameExe"].Value := gameExe
-    ctl["status"].Value := ""
+    for n, p in pills
+        SetPill(p, ui[n])
+    for g, opts in groups
+        if (g != "theme")
+            for o, p in opts
+                SetPill(p, ui[g] = o)
+    for o, p in groups["theme"]
+        SetPill(p, curTheme = o)
+    for kd in KEYDEFS
+        ShowKey(kd[1])
+    for e in EDITS
+        ctl[e[1]].Value := cfg[e[2]]
+    ctl["profName"].Value := activeProfile
+    ctl["sub"].Value := "v" VERSION "  |  profile: " activeProfile
+    ShowStatus("")
 }
 
-ToggleEnabledUI(*) {
-    ui["enabled"] := !ui["enabled"]
-    SetPill(enabledPill, ui["enabled"])
+ShowKey(which) {
+    v := ui["keys"][which]
+    ctl["key_" which].Value := (v = "") ? "(none)" : v
 }
 
-ToggleUpdateUI(*) {
-    ui["update"] := !ui["update"]
-    SetPill(updatePill, ui["update"])
+FlipUI(name, *) {
+    ui[name] := !ui[name]
+    SetPill(pills[name], ui[name])
 }
 
-ToggleSprintUI(*) {
-    ui["sprint"] := !ui["sprint"]
-    SetPill(sprintPill, ui["sprint"])
+PickUI(group, value, *) {
+    ui[group] := value
+    for o, p in groups[group]
+        SetPill(p, o = value)
 }
 
-PickSprintMode(name, *) {
-    ui["sprintMode"] := name
-    RefreshSprintMode()
-}
-
-RefreshSprintMode() {
-    for n, pill in sprintPills
-        SetPill(pill, ui["sprintMode"] = n)
-    ctl["sprintInfo"].Value := (ui["sprintMode"] = "tap")
-        ? "TAP presses sprint once after each edit. Use it with Fortnite's Toggle Sprint."
-        : "HOLD keeps sprint down after an edit while you hold your Forward key."
-}
-
-ToggleLobbyUI(*) {
-    ui["lobby"] := !ui["lobby"]
-    SetPill(lobbyPill, ui["lobby"])
-}
-
-PickStart(name, *) {
-    ui["start"] := name
-    for n, pill in startPills
-        SetPill(pill, ui["start"] = n)
-}
-
-TogglePickUI(*) {
-    ui["pick"] := !ui["pick"]
-    SetPill(pickPill, ui["pick"])
-}
-
-PickSpeed(name, *) {
-    ui["speed"] := name
-    RefreshSpeedOnly()
-}
-
-RefreshSpeedOnly() {
-    for n, pill in speedPills
-        SetPill(pill, ui["speed"] = n)
-    s := speedTable[ui["speed"]]
-    ctl["speedInfo"].Value := "Edit to Select " s["delay"] " ms   |   Select to Edit " s["gap"] " ms"
-}
-
-; Click CHANGE, then press the key or mouse button you want (Esc cancels).
+; Click CHANGE, then press the key or mouse button you want (Esc cancels, Backspace clears optional keys).
 ; Left click is never captured, so you can still click around the window.
 CAPTURE_MOUSE := ["RButton", "MButton", "XButton1", "XButton2", "WheelUp", "WheelDown"]
 capMouse := ""
+
+KeyDef(which) {
+    for kd in KEYDEFS
+        if (kd[1] = which)
+            return kd
+}
 
 CaptureKey(which, *) {
     global capMouse
@@ -653,16 +879,19 @@ CaptureKey(which, *) {
     HotIf
     for m in CAPTURE_MOUSE
         try Hotkey "*" m, "Off"
-    if (key != "" && key != "Escape") {
+    if (key = "Backspace" && KeyDef(which)[5]) {
+        ui["keys"][which] := ""
+        ShowStatus("")
+    } else if (key != "" && key != "Escape") {
         why := KeyProblem(which, key)
         if (why != "") {
-            shown.Value := ui["keys"][which]
+            ShowKey(which)
             return ShowStatus(why)
         }
         ui["keys"][which] := (StrLen(key) = 1) ? StrLower(key) : key
         ShowStatus("")
     }
-    shown.Value := ui["keys"][which]
+    ShowKey(which)
 }
 
 CaptureMouse(name, ih, *) {
@@ -673,57 +902,82 @@ CaptureMouse(name, ih, *) {
 
 ; Returns why a key can't be used for this job, or "" if it's fine
 KeyProblem(which, key) {
-    if IsWheel(key) && (which = "edit" || which = "select" || which = "pick" || which = "sprint" || which = "forward")
-        return "The wheel can't be held, so it can't be the " (which = "pick" ? "pick-up" : which) " key"
+    held := ["edit", "select", "pick", "sprint", "forward", "resetkey"]
+    if IsWheel(key) && HasValue(held, which)
+        return "The wheel can't be held, so it can't be the " KeyDef(which)[2] " key"
     if (key = "LButton")
         return "Left click can't be used"
     return ""
 }
 
-SaveSettings(*) {
-    exe := Trim(ctl["gameExe"].Value)
+; Checks the window's values; returns "" if they're fine
+CheckUI() {
     seen := Map()
-    for k, v in ui["keys"] {
-        if (KeyProblem(k, v) != "")
-            return ShowStatus(KeyProblem(k, v))
-        if (v = "")
-            return ShowStatus("Every key needs a value")
+    for kd in KEYDEFS {
+        v := ui["keys"][kd[1]]
+        if (v = "") {
+            if !kd[5]
+                return kd[2] " needs a key"
+            continue
+        }
+        if (KeyProblem(kd[1], v) != "")
+            return KeyProblem(kd[1], v)
         if seen.Has(StrLower(v))
-            return ShowStatus("Each key must be different")
-        seen[StrLower(v)] := true
+            return kd[2] " and " seen[StrLower(v)] " use the same key"
+        seen[StrLower(v)] := kd[2]
     }
-    if (exe = "")
-        return ShowStatus("Game program name is empty")
+    if (Trim(ctl["gameExe"].Value) = "")
+        return "Game program name is empty"
+    return ""
+}
 
-    delay := ctl["delay"].Value = "" ? 0 : Integer(ctl["delay"].Value)
-    gap   := ctl["gap"].Value   = "" ? 0 : Integer(ctl["gap"].Value)
-    cps   := ctl["cps"].Value   = "" ? 60 : Max(1, Min(300, Integer(ctl["cps"].Value)))
+Num(name, lo, hi, dflt) {
+    v := Trim(ctl[name].Value)
+    return (v = "") ? dflt : Max(lo, Min(hi, Integer(v)))
+}
+
+; Writes the window's values: shared ones to [settings], profile ones to [profile NAME]
+WriteUI(profileName) {
+    sec := "profile " profileName
+    vals := Map("editKey", ui["keys"]["edit"], "selectKey", ui["keys"]["select"], "speed", ui["speed"]
+              , "customDelay", Num("delay", 0, 9999, 0), "customGap", Num("gap", 0, 9999, 0), "dragOn", ui["drag"] ? 1 : 0
+              , "pickEnabled", ui["pick"] ? 1 : 0, "pickKey", ui["keys"]["pick"], "pickCps", Num("cps", 1, 300, 60)
+              , "pickTrigger", ui["keys"]["trigger"], "sprintEnabled", ui["sprint"] ? 1 : 0, "sprintKey", ui["keys"]["sprint"]
+              , "sprintMode", ui["sprintMode"], "fwdKey", ui["keys"]["forward"], "resetOn", ui["reset"] ? 1 : 0
+              , "resetTrigger", ui["keys"]["reset"], "resetKey", ui["keys"]["resetkey"], "resetDelay", Num("resetDelay", 5, 500, 30))
+    for k, v in vals
+        IniWrite v, iniFile, sec, k
+    shared := Map("gameExe", Trim(ctl["gameExe"].Value), "toggleKey", ui["keys"]["toggle"], "settingsKey", ui["keys"]["settings"]
+                , "quitKey", ui["keys"]["quit"], "dragToggleKey", ui["keys"]["dragT"], "pickToggleKey", ui["keys"]["pickT"]
+                , "sprintToggleKey", ui["keys"]["sprintT"], "resetToggleKey", ui["keys"]["resetT"], "profileKey", ui["keys"]["profile"]
+                , "dotKey", ui["keys"]["dot"], "enabled", ui["enabled"] ? 1 : 0, "lobbyBlock", ui["lobby"] ? 1 : 0
+                , "startMode", ui["start"], "autoUpdate", ui["update"] ? 1 : 0, "dotEnabled", ui["dot"] ? 1 : 0
+                , "dotPos", ui["dotPos"], "dotSize", Num("dotSize", 6, 40, 10))
+    for k, v in shared
+        IniWrite v, iniFile, "settings", k
+}
+
+SaveSettings() {
+    why := CheckUI()
+    if (why != "")
+        return ShowStatus(why)
     try {
-        IniWrite exe, iniFile, "settings", "gameExe"
-        IniWrite ui["keys"]["edit"], iniFile, "settings", "editKey"
-        IniWrite ui["keys"]["select"], iniFile, "settings", "selectKey"
-        IniWrite ui["keys"]["toggle"], iniFile, "settings", "toggleKey"
-        IniWrite ui["keys"]["settings"], iniFile, "settings", "settingsKey"
-        IniWrite ui["keys"]["quit"], iniFile, "settings", "quitKey"
-        IniWrite ui["speed"], iniFile, "settings", "speed"
-        IniWrite delay, iniFile, "settings", "customDelay"
-        IniWrite gap, iniFile, "settings", "customGap"
-        IniWrite ui["enabled"] ? 1 : 0, iniFile, "settings", "enabled"
-        IniWrite ui["pick"] ? 1 : 0, iniFile, "settings", "pickEnabled"
-        IniWrite ui["keys"]["pick"], iniFile, "settings", "pickKey"
-        IniWrite cps, iniFile, "settings", "pickCps"
-        IniWrite ui["keys"]["trigger"], iniFile, "settings", "pickTrigger"
-        IniWrite ui["lobby"] ? 1 : 0, iniFile, "settings", "lobbyBlock"
-        IniWrite ui["start"], iniFile, "settings", "startMode"
-        IniWrite ui["sprint"] ? 1 : 0, iniFile, "settings", "sprintEnabled"
-        IniWrite ui["sprintMode"], iniFile, "settings", "sprintMode"
-        IniWrite ui["keys"]["sprint"], iniFile, "settings", "sprintKey"
-        IniWrite ui["keys"]["forward"], iniFile, "settings", "fwdKey"
-        IniWrite ui["update"] ? 1 : 0, iniFile, "settings", "autoUpdate"
+        WriteUI(activeProfile)
+        SaveProfileList(profileList, activeProfile)
+        IniWrite curPage, iniFile, "settings", "lastPage"
     } catch {
         return ShowStatus("Could not write dragedit.ini")
     }
-    Reload                                    ; restart the script so the new settings take effect
+    if !SELFTEST
+        Reload                                ; restart so the new settings take effect
+}
+
+SaveProfileList(list, active) {
+    s := ""
+    for p in list
+        s .= (s = "" ? "" : "|") p
+    IniWrite s, iniFile, "settings", "profiles"
+    IniWrite active, iniFile, "settings", "activeProfile"
 }
 
 ShowStatus(msg) {
@@ -731,13 +985,176 @@ ShowStatus(msg) {
     ctl["status"].Value := msg
 }
 
+; ---- Profile buttons ----
+CleanName(n) {
+    n := Trim(RegExReplace(n, "[^A-Za-z0-9 _\-]", ""))
+    return SubStr(n, 1, 20)
+}
+
+UniqueName(n) {
+    base := n, i := 2
+    while HasValue(profileList, n)
+        n := SubStr(base, 1, 17) " " i++
+    return n
+}
+
+SaveAsNew() {
+    n := CleanName(ctl["newName"].Value)
+    if (n = "")
+        return ShowStatus("Type a name first (letters, numbers, spaces)")
+    if HasValue(profileList, n)
+        return ShowStatus("There's already a profile called " n)
+    why := CheckUI()
+    if (why != "")
+        return ShowStatus(why)
+    list := profileList.Clone()
+    list.Push(n)
+    try {
+        WriteUI(n)
+        SaveProfileList(list, n)
+    } catch {
+        return ShowStatus("Could not write dragedit.ini")
+    }
+    ActivateProfile(n, true)
+}
+
+RenameProfile() {
+    n := CleanName(ctl["newName"].Value)
+    if (n = "")
+        return ShowStatus("Type the new name first")
+    if HasValue(profileList, n)
+        return ShowStatus("There's already a profile called " n)
+    list := []
+    for p in profileList
+        list.Push(p = activeProfile ? n : p)
+    try {
+        body := IniRead(iniFile, "profile " activeProfile)
+        if (body != "")
+            IniWrite body, iniFile, "profile " n
+        IniDelete iniFile, "profile " activeProfile
+    }
+    SaveProfileList(list, n)
+    ActivateProfile(n, true)
+}
+
+DeleteProfile() {
+    global delArmed
+    if (profileList.Length < 2)
+        return ShowStatus("You need at least one profile")
+    if !delArmed {
+        delArmed := true
+        SetTimer DisarmDelete, -3000
+        return ShowStatus("Click DELETE again to delete " activeProfile)
+    }
+    delArmed := false
+    list := []
+    for p in profileList
+        if (p != activeProfile)
+            list.Push(p)
+    try IniDelete iniFile, "profile " activeProfile
+    SaveProfileList(list, list[1])
+    ActivateProfile(list[1], true)
+}
+
+DisarmDelete() {
+    global delArmed := false
+}
+
+; ---- Import and export ----
+ExportFile() {
+    why := CheckUI()
+    if (why != "")
+        return ShowStatus(why)
+    WriteUI(activeProfile)
+    SaveProfileList(profileList, activeProfile)
+    dest := FileSelect("S16", A_Desktop "\yens_macros_settings.ini", "Export Yen's Macros settings", "Settings (*.ini)")
+    if (dest = "")
+        return
+    if !RegExMatch(dest, "i)\.ini$")
+        dest .= ".ini"
+    try {
+        FileCopy iniFile, dest, 1
+        ShowStatus("Exported to " dest)
+    } catch {
+        ShowStatus("Couldn't write that file")
+    }
+}
+
+ImportFile() {
+    src := FileSelect(1, A_Desktop, "Import Yen's Macros settings", "Settings (*.ini)")
+    if (src = "")
+        return
+    secs := ""
+    try secs := IniRead(src)
+    if !InStr("`n" secs "`n", "`nsettings`n")
+        return ShowStatus("That file isn't a Yen's Macros settings file")
+    try {
+        if FileExist(iniFile)
+            FileCopy iniFile, A_ScriptDir "\dragedit.backup.ini", 1     ; keep the old settings, just in case
+        FileCopy src, iniFile, 1
+        IniWrite 1, iniFile, "settings", "reopenSettings"
+    } catch {
+        return ShowStatus("Couldn't import that file")
+    }
+    if !SELFTEST
+        Reload
+}
+
+; Share code: one line holding the current profile, e.g. YM1;name=Build;editKey=e;...
+Enc(s) => StrReplace(StrReplace(StrReplace(s, "%", "%25"), ";", "%3B"), "=", "%3D")
+Dec(s) => StrReplace(StrReplace(StrReplace(s, "%3D", "="), "%3B", ";"), "%25", "%")
+
+ShareCode() {
+    code := "YM1;name=" Enc(activeProfile)
+    for k in PROFILE_KEYS
+        code .= ";" k "=" Enc(cfg[k])
+    return code
+}
+
+CopyShareCode() {
+    A_Clipboard := ShareCode()
+    ShowStatus("Share code copied. Paste it to a friend")
+}
+
+; Returns a Map of the code's values, or a message string if it's not valid
+ParseShareCode(code) {
+    code := Trim(code)
+    if (SubStr(code, 1, 4) != "YM1;")
+        return "That's not a Yen's Macros share code"
+    vals := Map()
+    for part in StrSplit(SubStr(code, 5), ";") {
+        kv := StrSplit(part, "=", , 2)
+        if (kv.Length = 2)
+            vals[kv[1]] := Dec(kv[2])
+    }
+    for k in PROFILE_KEYS
+        if !vals.Has(k)
+            return "That share code is missing " k
+    return vals
+}
+
+PasteShareCode() {
+    vals := ParseShareCode(A_Clipboard)
+    if !IsObject(vals)
+        return ShowStatus(vals)
+    n := UniqueName(CleanName(vals.Has("name") ? vals["name"] : "Shared") || "Shared")
+    for k in PROFILE_KEYS
+        IniWrite vals[k], iniFile, "profile " n, k
+    list := profileList.Clone()
+    list.Push(n)
+    SaveProfileList(list, n)
+    ActivateProfile(n, true)
+}
+
 ; ---------------------------------------------------------------------
 ;  Switching themes (rebuilds the window in place, keeps what you typed)
 ; ---------------------------------------------------------------------
 ApplyTheme(name, *) {
     global curTheme, TH, sg, tm
-    pend := Map("delay", ctl["delay"].Value, "gap", ctl["gap"].Value
-              , "cps", ctl["cps"].Value, "exe", ctl["gameExe"].Value)
+    pend := Map()
+    for e in EDITS
+        pend[e[1]] := ctl[e[1]].Value
+    pend["newName"] := ctl["newName"].Value
     curTheme := name
     TH := ThemeColors(name)
     try IniWrite(name, iniFile, "settings", "theme")
@@ -751,11 +1168,10 @@ ApplyTheme(name, *) {
     }
     BuildSettings()
     RefreshUI()
-    ctl["delay"].Value := pend["delay"]
-    ctl["gap"].Value := pend["gap"]
-    ctl["cps"].Value := pend["cps"]
-    ctl["gameExe"].Value := pend["exe"]
-    sg.Show("x" x " y" y " w880 h" WIN_H)
+    for k, v in pend
+        ctl[k].Value := v
+    ShowPage(curPage)
+    sg.Show("x" x " y" y " w" WIN_W " h" WIN_H)
 }
 
 ; ---------------------------------------------------------------------
@@ -771,7 +1187,7 @@ OpenThemeMaker(*) {
     tmCtl["status"].Value := ""
     x := 100, y := 100
     try sg.GetPos(&x, &y)
-    tm.Show("x" (x + 896) " y" y " w360 h370")
+    tm.Show("x" (x + WIN_W + 16) " y" y " w360 h370")
 }
 
 BuildThemeMaker() {
@@ -921,7 +1337,7 @@ if (lastSeen != VERSION) {
 
 ; Open on start: Window shows the settings right away, Tray just sits in the tray
 if (startMode = "window")
-    SetTimer () => ToggleSettings(), -300
+    SetTimer OpenSettings, -300
 
 ; ---------------------------------------------------------------------
 ;  Auto update
@@ -1027,6 +1443,24 @@ CleanOldCopies() {
     }
 }
 
+; After a profile switch or import: say which profile, and reopen the settings if it was open
+AfterRestart() {
+    sw := IniRead(iniFile, "settings", "justSwitched", "")
+    if (sw != "") {
+        try IniDelete iniFile, "settings", "justSwitched"
+        Flash("Profile: " sw)
+    }
+    if (IniRead(iniFile, "settings", "reopenSettings", 0) = 1) {
+        try IniDelete iniFile, "settings", "reopenSettings"
+        SetTimer OpenSettings, -300
+    }
+}
+
+OpenSettings() {
+    if !IsObject(sg) || !DllCall("IsWindowVisible", "Ptr", sg.Hwnd)
+        ToggleSettings()
+}
+
 DeleteLegacy() {
     try FileDelete A_ScriptDir "\Yens Macros.exe"
 }
@@ -1034,30 +1468,54 @@ DeleteLegacy() {
 if SELFTEST {
     RunSelfTest()
 } else {
+    AfterRestart()
     CleanOldCopies()
     if autoUpdate
         SetTimer () => CheckForUpdate(false), -3000
 }
 
-; Opens every window in every theme, then exits. Any error = fail (exit code 1).
+; Opens every tab of every window in every theme, then exits. Any error = fail (exit code 1).
 RunSelfTest() {
+    global dotEnabled
     OnError(SelfTestFail)
     ToggleSettings()
-    for n in ["white", "graphite", "custom", "black"]
+    for n in ["white", "graphite", "custom", "black"] {
         ApplyTheme(n)
+        for pg in ["macros", "keys", "hotkeys", "profiles", "look", "more"]
+            ShowPage(pg)
+    }
     OpenThemeMaker()
     StartFrom("white")
     UpdateSwatches()
     ShowUpdateLog()
-    PickSpeed("slow"), PickSpeed("fast")
-    PickSprintMode("hold"), PickSprintMode("tap")
-    PickStart("window"), PickStart("tray")
-    ToggleSprintUI(), ToggleSprintUI(), ToggleLobbyUI(), ToggleLobbyUI()
-    ToggleUpdateUI(), ToggleUpdateUI(), TogglePickUI(), TogglePickUI(), ToggleEnabledUI(), ToggleEnabledUI()
+    for n in ["drag", "pick", "sprint", "reset", "dot", "enabled", "lobby", "update"]
+        FlipUI(n), FlipUI(n)
+    PickUI("speed", "slow"), PickUI("sprintMode", "hold"), PickUI("start", "window"), PickUI("dotPos", "bl")
     RefreshUI()
+    if (CheckUI() != "")
+        throw Error("Default settings fail their own check: " CheckUI())
+    SaveSettings()                                         ; writes the ini, no restart in self-test
+    ; share code round trip
+    vals := ParseShareCode(ShareCode())
+    if !IsObject(vals)
+        throw Error("Share code didn't read back: " vals)
+    for k in PROFILE_KEYS
+        if (vals[k] != cfg[k])
+            throw Error("Share code changed " k)
+    if IsObject(ParseShareCode("hello"))
+        throw Error("A bad share code was accepted")
+    if (Dec(Enc("a;b=c%d")) != "a;b=c%d")
+        throw Error("Share code escaping is broken")
+    ; status dot in every state, plus the per-macro switches
+    dotEnabled := true
+    UpdateDot(true)
+    for w in ["drag", "pick", "sprint", "reset", "dot"]
+        FlipMacro(w), FlipMacro(w)
     CursorShowing(), InMatch(), Lum("123456"), Blend("000000", "FFFFFF", 0.5)
-    if (KeyProblem("edit", "WheelDown") = "" || KeyProblem("trigger", "WheelDown") != "")
+    if (KeyProblem("edit", "WheelDown") = "" || KeyProblem("trigger", "WheelDown") != "" || KeyProblem("resetkey", "WheelUp") = "")
         throw Error("KeyProblem gave the wrong answer")
+    if (CleanName("  Zero/Build!! ") != "Zero Build" && CleanName("  Zero/Build!! ") != "ZeroBuild")
+        throw Error("CleanName gave " CleanName("  Zero/Build!! "))
     if (Sha256(A_ScriptFullPath) = "")
         throw Error("Sha256 returned nothing")
     CloseAll()
