@@ -2,6 +2,20 @@
 
 The same list is inside the app: **F9 → UPDATE LOG**. After an update, it pops up once by itself.
 
+## v1.6.0 (1 Dec 2026)
+- ✌️ **Double edit** (**X**): two edit, select and confirm cycles on one key, with a gap slider
+- 🧱 **Build turbo** for your build keys, **always** or only while a **hold key** is held (off by default, higher ban risk)
+- ✋ **Hold to enable:** macros only work while you hold a key
+- 🎚️ Edit reset and double edit timing are **sliders**
+- 🔎 Settings **search box**, **tooltips** on hover, a **compact view**, **scrolling** on short screens, and it **remembers its position**
+- 🎨 **8 themes** (Black, White, Graphite, Paper, Slate, Ember, Mint, Custom), **accent swatches**, **4 fonts**, **window opacity**
+- 🌍 **Arabic** (right-to-left)
+- 🎨 Each profile gets its own **colour**, used by the status dot
+- ♻️ **Reset this profile** or **everything**; settings **portable** (next to the app) or in **AppData**
+- 🐞 **Key debug overlay** shows the keys the macros press
+- 👋 **Welcome** window on first start, **release notes** link in the update log, and a hidden 円 animation
+- ⚡ **One-line install** script with a checksum check
+
 ## v1.5.0 (1 Dec 2026)
 - 👤 **Profiles:** save different setups (keys, speeds, macro switches) and switch with the arrows, or a **Next profile** hotkey
 - ⌨️ **Separate on/off keys** for drag edit, pickup, sprint, edit reset and the status dot (none set by default)

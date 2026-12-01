@@ -6,7 +6,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: ["yens_macros.ahk", "yens_macros.ico", "scripts/**", ".github/workflows/build.yml"]
+    paths: ["yens_macros.ahk", "yens_macros.ico", "scripts/**", "install.ps1", ".github/workflows/build.yml"]
   pull_request:
   release:
     types: [published]
@@ -36,6 +36,13 @@ jobs:
       - name: "Static check (AutoHotkey ignores case in variable names)"
         shell: pwsh
         run: python scripts/check_case.py $env:SCRIPT
+
+      - name: "install.ps1 parses"
+        shell: pwsh
+        run: |
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errs) | Out-Null
+          if ($errs) { $errs | ForEach-Object { Write-Host $_ }; throw "install.ps1 has a syntax error" }
 
       - name: Get AutoHotkey v2 and Ahk2Exe (portable zips from GitHub releases)
         shell: pwsh
