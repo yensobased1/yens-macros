@@ -20,7 +20,13 @@ for k, v in sorted(bad.items()):
 funcs = {m.lower() for m in re.findall(r"^([A-Za-z_]\w*)\(.*\)\s*(?:\{|=>)", src, re.M)}
 assigned = {m.lower() for m in re.findall(r"(?<![\w.\[])([A-Za-z_]\w*)\s*:=", src)}
 loops = {v.lower() for pair in re.findall(r"\bfor\s+(\w+)(?:\s*,\s*(\w+))?\s+in", src) for v in pair if v}
-clash = sorted((assigned | loops) & funcs)
+params = set()
+for plist in re.findall(r"^[A-Za-z_]\w*\(([^)]*)\)\s*\{", src, re.M):
+    for prm in plist.split(","):
+        m = re.match(r"\s*&?([A-Za-z_]\w*)", prm)
+        if m:
+            params.add(m.group(1).lower())
+clash = sorted((assigned | loops | params) & funcs)
 for c in clash:
     print("Variable has the same name as a function:", c)
 
